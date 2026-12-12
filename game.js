@@ -146,6 +146,47 @@
     };
   }
 
+  // ===== 前任者の走り書き =====
+  // 収容室に残されたメモ。役に立つこともあるが、誤っていることもある（新人の担当では必ず本物）。
+  // 誤ったメモは誤情報として扱い、記録照合で暴ける。「信じるな」という警告が添えられていることがある。
+  const MEMO_TRUE_RATE = 0.6;
+  const MEMO_WARN_IF_FALSE = 0.6, MEMO_WARN_IF_TRUE = 0.2;
+  const MEMO_WARNINGS = [
+    'この部屋のメモは信じるな。俺のも含めて。',
+    '前の奴のメモは間違ってた。たぶん。',
+    'ここに書いたことを、今は思い出せない。',
+  ];
+  function memoText(kind, a, b, i, len) {
+    if (kind === 'pos') return pick([
+      `「${cn(a)}」は${posName(i, len)}。それだけは確かだ。`,
+      `${posName(i, len)}に${cn(a)}。何度もやった。`,
+    ]);
+    return pick([
+      `${cn(a)}が先。${cn(b)}はその後。逆にするな。`,
+      `${cn(b)}の前に、必ず${cn(a)}。`,
+    ]);
+  }
+  function makeMemos(protocol, honest) {
+    const truth = honest || Math.random() < MEMO_TRUE_RATE;
+    const len = protocol.length;
+    const kind = pick(['pos', 'order']);
+    let text;
+    if (kind === 'pos') {
+      const i = rand(len);
+      const c = truth ? protocol[i] : pick(protocol.filter((x) => x !== protocol[i]));
+      text = memoText('pos', c, null, i, len);
+    } else {
+      const i = rand(len - 1);
+      const j = i + 1 + rand(len - 1 - i);
+      text = truth ? memoText('order', protocol[i], protocol[j]) : memoText('order', protocol[j], protocol[i]);
+    }
+    const memos = [{ memo: true, lie: !truth, text: `走り書き：「${text}」` }];
+    if (!honest && Math.random() < (truth ? MEMO_WARN_IF_TRUE : MEMO_WARN_IF_FALSE)) {
+      memos.push({ memo: true, warn: true, text: `走り書き（別の筆跡）：「${pick(MEMO_WARNINGS)}」` });
+    }
+    return memos;
+  }
+
   // ===== 職員 =====
   const SURNAMES = ['佐伯', '久住', '真壁', '槙野', '御影', '早瀬', '篠原', '宮守', '朽木', '芹沢', '氷室', '鳴海', '日下部', '葛城', '桐生', '高遠', '那須', '秋庭', '白石', '堂島', '五十嵐', '水無瀬', '宇佐見', '村雨'];
   const GIVEN = ['誠', '透', '玲', '実', '奏', '亘', '凛', '静', '司', '律', '陽', '環', '駿', '澪', '恵', '航', '詩織', '直人', '弥生', '一樹', '紗季', '修', '朔', '冬子'];
@@ -300,7 +341,7 @@
         id: m.id,
         protocol,
         hand,
-        clues: [],
+        clues: makeMemos(protocol, R.lies === 0),
         signs,
         verifyQueue: verifyQueue.map((p) => ({ text: p.text, verify: p.verify })),
         cluePool: pool.map((p) => ({ text: p.text, lie: !!p.lie })),
@@ -311,7 +352,7 @@
       };
     });
     return {
-      version: 9,
+      version: 10,
       stages: [],
       rank,
       monsters,
@@ -561,7 +602,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 9 && s.status === 'playing' ? s : null;
+      return s && s.version === 10 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -648,7 +689,8 @@
     $('clues').innerHTML = m.clues.map((c) => {
       if (c.exp) return `<li><span class="tag">${c.text.replace(/：.*/, '')}</span>：${c.text.replace(/^[^：]*：/, '')}</li>`;
       if (c.sys) return `<li class="sysnote">${c.text}</li>`;
-      if (c.exposed) return `<li class="lie"><s>${c.text}</s> <span class="liemark">誤情報</span></li>`;
+      if (c.exposed) return `<li class="lie ${c.memo ? 'memo' : ''}"><s>${c.text}</s> <span class="liemark">誤情報</span></li>`;
+      if (c.memo) return `<li class="memo">${c.text}</li>`;
       return `<li>${c.text}</li>`;
     }).join('');
     const canObserve = state.observesLeft > 0 && m.cluePool.length > 0;
@@ -663,7 +705,7 @@
       : `この対象は${m.observed}回観察済み。` + (R.verify ? `${DEEP_OBSERVE}回目の観察で記録を照合できる。` : ''))
       + (left > 1 ? `（残り${left - 1}体のぶんも残しておくこと）` : '');
     $('rules-hint').innerHTML = R.lies
-      ? `観察回数は3体で共有。手がかりには<b>誤情報</b>も混じる（1体${R.lies}件）。<br>同じ対象を3回目以降に観察すると記録を照合して誤情報を暴けるが、興奮+${DEEP_AGITATION}。`
+      ? `観察回数は3体で共有。手がかりには<b>誤情報</b>も混じる（観察記録に1体${R.lies}件。走り書きが誤っていることもある）。<br>同じ対象を3回目以降に観察すると記録を照合して誤情報を暴けるが、興奮+${DEEP_AGITATION}。`
       : '観察回数は3体で共有。この階級では手がかりはすべて本物。';
 
     let slotHtml = '';

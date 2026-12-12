@@ -157,3 +157,4 @@ table.roster { width: 100%; border-collapse: collapse; font-size: .85rem; }
 table.roster th, table.roster td { border-bottom: 1px solid #b9b19a; padding: 4px 6px; text-align: left; vertical-align: top; }
 table.roster tr.st-殉職 td, table.roster tr.st-行方不明 td { color: #6a1a1a; }
 table.roster td:nth-child(-n+4) { white-space: nowrap; }
+#clues li.memo { font-family: "Klee One", "Yomogi", cursive; color: #c8c0a0; font-style: italic; list-style: '✎ '; }
