@@ -4,13 +4,16 @@
   'use strict';
 
   // ===== 定数 =====
-  const SAVE_KEY = 'containment-protocol-save-v1';
+  const SAVE_KEY = 'containment-protocol-save-v2';
   const STATS_KEY = 'containment-protocol-stats-v1';
   const MAX_DAMAGE = 10;      // 施設の耐久。被害がここに達すると崩壊
   const MAX_AGITATION = 6;    // 興奮がここに達すると脱走未遂
   const BREACH_DAMAGE = 2;
   const BREACH_RESET = 3;
-  const OBSERVES_PER_MONSTER = 3;
+  const TOTAL_OBSERVES = 8;    // 観察は3体で共有の回数。誰にどれだけ使うかを選ぶ
+  const DEEP_OBSERVE = 3;      // 同じ怪物をこの回数目以降に観察すると、記録を照合して誤情報を暴ける
+  const DEEP_AGITATION = 2;    // ただし深い観察は興奮+2（通常は+1）
+  const LIES_MIN = 1, LIES_MAX = 1; // 1体あたりの誤情報の数
   const PROTOCOL_LENGTH = 3;
 
   const CARDS = {
@@ -74,22 +77,35 @@
     return shuffle([key, ...others]);
   }
 
+  const needClue = (c) => ({ kind: 'need', text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
+  const noneedClue = (c) => ({ kind: 'noneed', text: pick(NONEED_TEXT[c]) + `（→ ${cn(c)}は不要）` });
+  const posClue = (c, i) => ({ kind: 'pos', text: `手順の${POS[i]}は「${cn(c)}」らしい。` });
+  const orderClue = (a, b) => ({ kind: 'order', text: `「${cn(a)}」は「${cn(b)}」より先に行うべきだ。` });
+
+  // 誤情報：本当の手順と食い違う手がかり。見た目は本物と同じ
+  function makeLie(protocol, kind) {
+    const unused = CARD_IDS.filter((c) => !protocol.includes(c));
+    let lie;
+    if (kind === 'need') lie = needClue(pick(unused));
+    else if (kind === 'noneed') lie = noneedClue(pick(protocol));
+    else if (kind === 'pos') {
+      const i = rand(PROTOCOL_LENGTH);
+      lie = posClue(pick(protocol.filter((c) => c !== protocol[i])), i);
+    } else {
+      const i = rand(PROTOCOL_LENGTH - 1);
+      const j = i + 1 + rand(PROTOCOL_LENGTH - 1 - i);
+      lie = orderClue(protocol[j], protocol[i]);
+    }
+    lie.lie = true;
+    return lie;
+  }
+
   function makeCluePool(protocol) {
     const pool = [];
-    for (const c of CARD_IDS) {
-      if (protocol.includes(c)) {
-        pool.push({ kind: 'need', text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
-      } else {
-        pool.push({ kind: 'noneed', text: pick(NONEED_TEXT[c]) + `（→ ${cn(c)}は不要）` });
-      }
-    }
-    protocol.forEach((c, i) => {
-      pool.push({ kind: 'pos', text: `手順の${POS[i]}は「${cn(c)}」らしい。` });
-    });
+    for (const c of CARD_IDS) pool.push(protocol.includes(c) ? needClue(c) : noneedClue(c));
+    protocol.forEach((c, i) => pool.push(posClue(c, i)));
     for (let i = 0; i < protocol.length; i++) {
-      for (let j = i + 1; j < protocol.length; j++) {
-        pool.push({ kind: 'order', text: `「${cn(protocol[i])}」は「${cn(protocol[j])}」より先に行うべきだ。` });
-      }
+      for (let j = i + 1; j < protocol.length; j++) pool.push(orderClue(protocol[i], protocol[j]));
     }
     // 位置そのものの手がかりは強いので後ろ寄せに
     const weak = shuffle(pool.filter((p) => p.kind !== 'pos'));
@@ -104,24 +120,32 @@
       // 最初の手がかりは「必要/不要」系を1つ
       const firstIdx = pool.findIndex((p) => p.kind === 'need' || p.kind === 'noneed');
       const first = pool.splice(firstIdx, 1)[0];
+      // 誤情報を観察1〜4回目あたりに混ぜる（最初から見えている手がかりは本物）
+      const nLies = LIES_MIN + rand(LIES_MAX - LIES_MIN + 1);
+      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, nLies);
+      for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k));
       return {
         id: m.id,
         protocol,
-        clues: [first.text],
-        cluePool: pool.map((p) => p.text),
-        observesLeft: OBSERVES_PER_MONSTER,
+        clues: [{ text: first.text }],
+        cluePool: pool.map((p) => ({ text: p.text, lie: !!p.lie })),
+        observed: 0,
         agitation: 0,
         attempts: 0,
       };
     });
     return {
-      version: 1,
+      version: 2,
       monsters,
+      observesLeft: TOTAL_OBSERVES,
       index: 0,
       damage: 0,
       contained: 0,
       slots: [],
-      log: [{ cls: 'sys', text: '収容業務を開始する。今日の対象は3体。' }],
+      log: [
+        { cls: 'sys', text: '収容業務を開始する。今日の対象は3体。' },
+        { cls: 'sys', text: `観察できるのは3体合わせて${TOTAL_OBSERVES}回まで。記録には誤情報も混じっている。` },
+      ],
       status: 'playing',
     };
   }
@@ -154,14 +178,26 @@
     }
   }
 
+  function observeCost(m) { return m.observed + 1 >= DEEP_OBSERVE ? DEEP_AGITATION : 1; }
+
   function observe(state) {
     const m = current(state);
-    if (state.status !== 'playing' || m.observesLeft <= 0 || m.cluePool.length === 0) return false;
-    m.observesLeft--;
+    if (state.status !== 'playing' || state.observesLeft <= 0 || m.cluePool.length === 0) return false;
+    const cost = observeCost(m);
+    state.observesLeft--;
+    m.observed++;
     const clue = m.cluePool.shift();
     m.clues.push(clue);
-    addLog(state, `観察：${clue}`, 'sys');
-    raiseAgitation(state, 1);
+    addLog(state, `観察：${clue.text}`, 'sys');
+    // 深い観察：これまでの記録を照合し、誤情報をすべて暴く
+    if (m.observed >= DEEP_OBSERVE) {
+      const lies = m.clues.filter((c) => c.lie && !c.exposed);
+      lies.forEach((c) => { c.exposed = true; });
+      if (lies.length) addLog(state, `照合：記録のうち${lies.length}件が誤情報だと判明した。`, 'ok');
+      else addLog(state, '照合：ここまでの記録に誤りは見つからなかった。', 'ok');
+      m.verified = true;
+    }
+    raiseAgitation(state, cost);
     return true;
   }
 
@@ -197,12 +233,12 @@
         raiseAgitation(state, 2);
       } else {
         results.push('none');
-        addLog(state, `${i + 1}. ${cn(c)}：効果なし。対象は苛立っている。（興奮+1）`, 'meh');
-        raiseAgitation(state, 1);
+        addLog(state, `${i + 1}. ${cn(c)}：効果なし。対象は苛立っている。（興奮+2）`, 'meh');
+        raiseAgitation(state, 2);
       }
     });
     const mark = { ok: '○', reverse: '×', none: '−' };
-    m.clues.push(`実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || '?'}`).join(' → ')}`);
+    m.clues.push({ exp: true, text: `実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || '?'}`).join(' → ')}` });
     state.slots = [];
 
     if (state.status === 'playing' && results.length === PROTOCOL_LENGTH && results.every((r) => r === 'ok')) {
@@ -229,7 +265,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 1 && s.status === 'playing' ? s : null;
+      return s && s.version === 2 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -283,12 +319,22 @@
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると脱走未遂（被害+${BREACH_DAMAGE}）</div>`;
 
-    $('clues').innerHTML = m.clues.map((c) =>
-      c.startsWith('実験#') ? `<li><span class="tag">${c.replace(/：.*/, '')}</span>：${c.replace(/^[^：]*：/, '')}</li>` : `<li>${c}</li>`
-    ).join('');
-    const canObserve = m.observesLeft > 0 && m.cluePool.length > 0;
+    $('clues').innerHTML = m.clues.map((c) => {
+      if (c.exp) return `<li><span class="tag">${c.text.replace(/：.*/, '')}</span>：${c.text.replace(/^[^：]*：/, '')}</li>`;
+      if (c.exposed) return `<li class="lie"><s>${c.text}</s> <span class="liemark">誤情報</span></li>`;
+      return `<li>${c.text}</li>`;
+    }).join('');
+    const canObserve = state.observesLeft > 0 && m.cluePool.length > 0;
     $('btn-observe').disabled = !canObserve;
-    $('btn-observe').textContent = `観察する（残り${m.observesLeft}回）`;
+    const cost = observeCost(m);
+    $('btn-observe').textContent = state.observesLeft > 0
+      ? `観察する（全体の残り${state.observesLeft}回・興奮+${cost}${m.observed + 1 >= DEEP_OBSERVE ? '・記録を照合' : ''}）`
+      : '観察できない（回数切れ）';
+    const left = state.monsters.length - state.index;
+    $('observe-info').textContent = m.verified
+      ? 'この対象の記録は照合済み。'
+      : `この対象は${m.observed}回観察済み。${DEEP_OBSERVE}回目の観察で記録を照合できる。`
+        + (left > 1 ? `（残り${left - 1}体のぶんも残しておくこと）` : '');
 
     let slotHtml = '';
     for (let i = 0; i < PROTOCOL_LENGTH; i++) {
