@@ -23,7 +23,6 @@
 
   // 階級（昇進するほど怪物が難しくなり、できることも増える）
   // 新しい階級はこの配列の最後に足すだけでよい。
-  //   lengths : 怪物ごとの手順の枚数（ここから毎回ランダムに選ぶ）
   //   observes: 観察回数（3体で共有）
   //   lies    : 1体あたりの誤情報の数
   //   verify  : 記録照合ができるか（3回目以降の観察で誤情報を暴く）
@@ -34,14 +33,14 @@
   //   record  : 収容記録に隠れたヒントの遠回しさ（0=はっきり、1=遠回し、2=かなり遠回し）
   //   level   : 担当する怪物の異種レベル（管理部長・施設長でレッドを追加予定）
   const RANKS = [
-    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, sedatives: 3, level: 'green', dummies: 1, record: 0,
-      intro: '担当は異種レベル・グリーン。手順は3枚、手がかりはすべて本物。失敗しても被害は小さい。',
+    { name: '新人研究員', observes: 8, lies: 0, verify: false, chain: false, suppress: 0, sedatives: 3, level: 'green', dummies: 1, record: 0,
+      intro: '担当は異種レベル・グリーンの5体から3体。手がかりはすべて本物。失敗しても被害は小さい。',
       unlock: '' },
-    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, sedatives: 3, level: 'yellow', dummies: 2, record: 1,
-      intro: '担当は異種レベル・イエロー。手順が4枚の個体が混ざり、記録に誤情報が1件ずつ紛れ込む。',
+    { name: '若手研究員', observes: 10, lies: 1, verify: true, chain: false, suppress: 1, sedatives: 3, level: 'yellow', dummies: 2, record: 1,
+      intro: '担当は異種レベル・イエローの3体。記録に誤情報が1件ずつ紛れ込む。',
       unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
-    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, sedatives: 2, level: 'yellow', dummies: 3, record: 2,
-      intro: '担当は異種レベル・イエロー。手順はすべて4枚。騒ぎは隣接区画の待機中の個体にも伝わる。',
+    { name: '上級研究員', observes: 12, lies: 1, verify: true, chain: true, suppress: 2, sedatives: 2, level: 'yellow', dummies: 3, record: 2,
+      intro: 'イエローに加え、4枚の手順の個体やレッドの個体を含む5体から3体。騒ぎは隣接区画の待機中の個体にも伝わる。',
       unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
   ];
 
@@ -57,28 +56,101 @@
   };
   const CARD_IDS = Object.keys(CARDS);
 
-  // 怪物：key は必ず手順に含まれるカード（種族の個性）
-  //       banned はこの怪物には使えないカード（手札に入らない）
+  // 異種：手順と使用禁止カードは個体ごとに固定。収容記録の概要・特記から、正解の手順と順序を推論できるように書く。
+  //   level   : 異種レベル  ranks: 担当する階級（0=新人 1=若手 2=上級）
+  //   protocol: 正解の手順（固定）  banned: 使用禁止カード（手札に紛れ込む罠）
+  //   obs     : この個体ならではの観察記録（必ず本物）
+  //   special : 手順の枠の外で使える特別対応（1体につき1回。必ず代償か条件つき）
+  //   trait   : 固有の性質（count / wet / love / escalate）
+  //   latent  : 潜在異常（作業中に本来の異常性が露呈し、異種レベルが上がる）
   const MONSTERS = [
     {
-      id: '異種No.017', name: '囁く肉塊', key: 'sound', banned: ['feed'],
-      bannedWhy: '給餌は禁止。餌を差し入れた職員の腕が、そのまま取り込まれた。',
-      desc: '概要：脈打つ肉塊。体積約0.8立方メートル。隔壁越しに職員の声を模倣する。<br>特記：模倣された声に応答した職員3名は所在不明。以後、応答を禁止する。',
+      id: '異種No.031', name: '数える者', level: 'green', ranks: [0],
+      protocol: ['isolate', 'feed', 'sedate'], banned: ['sound'],
+      desc: '概要：石膏に似た質感の老人像。収容室内の人数を、小声で数え続けている。<br>特記：入室者が奇数の回にのみ数え声が乱れ、像の位置が変わる。隔壁を閉じて数を確定させると、数え声は止む。数え終えた像は、差し入れた食物を「一人分」として受け取る。満ちた後でなければ、鎮静剤は効かない。<br>固有：職員の数が減ると、数え直すように興奮する。',
+      bannedWhy: '音響は使用不可。反響した声まで数え始め、数の合わなくなった職員が1名、区画から出てこなかった。',
+      obs: { card: 'isolate', need: true, text: '隔壁を閉じると、数え声が一定の数で止まった。' },
+      special: { id: 'even', name: '数を揃える', text: '興奮−2', cost: '観察回数−1' },
+      trait: 'count',
     },
     {
-      id: '異種No.042', name: '影喰い', key: 'dark', banned: ['sound'],
-      bannedWhy: '音響は使用不可。音を立てた区画から順に照明が割られた。',
-      desc: '概要：照明の届かない区画に出現する黒色の輪郭。<br>特記：直接照射すると形状を変えて逃走する。照射後、区画内の人数が1名減っていた事例が2件ある。',
+      id: '異種No.044', name: '濡れた図書室', level: 'green', ranks: [0],
+      protocol: ['cold', 'dark', 'incense'], banned: ['mirror'],
+      desc: '概要：書架の並ぶ収容室そのもの。水の滴る音が止まず、本を開くと文字が消える。<br>特記：室温を下げると滴りが凍り、音が止む。凍った後に照明を落とすと、消えた文字が暗がりに浮かぶ。浮かんだ文字は、香を焚くと紙に定着する。<br>固有：続けて観察すると、記録の紙が濡れて読めなくなる。',
+      bannedWhy: '鏡面は使用不可。鏡に映った頁から文字が抜け出し、壁を伝って隣室へ移った。',
+      obs: { card: 'cold', need: true, text: '冷却を始めると、滴りの音が途切れた。' },
+      special: { id: 'close', name: '頁を閉じる', text: '観察回数+1', cost: '次の実行で興奮+1' },
+      trait: 'wet',
     },
     {
-      id: '異種No.108', name: '眠らない子供', key: 'sedate', banned: ['mirror'],
-      // 潜在異常：作業中に本来の異常性が露呈し、異種レベルが上がる（この異種だけ）
+      id: '異種No.061', name: '灰を吐く炉守', level: 'green', ranks: [0],
+      protocol: ['incense', 'cold', 'sedate'], banned: ['dark'],
+      desc: '概要：老人の外見。咳のたびに灰を吐き、収容室の温度が上がる。明るい場所では大人しい。<br>特記：煙の多い部屋では咳が止まる。咳が出ている間に急に冷やすと、体内の炉が暴れる。咳と熱が収まった後にのみ、眠りにつく。',
+      bannedWhy: '遮光は使用不可。暗所では体内の燃焼が増す。',
+      obs: { card: 'incense', need: true, text: '焚香を焚くと、灰の量が目に見えて減った。' },
+      special: { id: 'sweep', name: '灰を掃く', text: '興奮−2', cost: '手がかり1つが灰で判読不能になる' },
+    },
+    {
+      id: '異種No.077', name: '鏡裏の配達員', level: 'green', ranks: [0],
+      protocol: ['mirror', 'isolate', 'dark'], banned: ['sound'],
+      desc: '概要：姿は見えない。収容室の扉を叩き、職員の声そっくりに名前を呼ぶ。<br>特記：鏡にだけ本当の姿が映る。姿を見られると隅に逃げる。隅に追い込んだ後に区画を閉じ、照明を落とすと、鏡像ごと気配が消える。',
+      bannedWhy: '音響は使用不可。拡声されると、全室の扉から声がする。',
+      obs: { card: 'sound', need: false, text: '録音を再生したら、声が一つ増えた。' },
+      special: { id: 'callback', name: '名前を呼び返す', text: '手順の1枚の位置が確定', cost: '興奮+2' },
+    },
+    {
+      id: '異種No.089', name: '飢えた温室', level: 'green', ranks: [0],
+      protocol: ['feed', 'dark', 'cold'], banned: ['incense'],
+      desc: '概要：植物の群生体。光を浴びると蔓が伸び、空腹時は職員へ蔓を伸ばす。<br>特記：満腹時は蔓を引く。冷気で休眠する。伸びたままの蔓を冷やした回では、凍った蔓が隔壁を割った。',
+      bannedWhy: '焚香は使用不可。煙を吸うと開花し、胞子を撒く。',
+      obs: { card: 'dark', need: true, text: '照明を当てると、蔓の伸びる速度が上がった。' },
+      special: { id: 'prune', name: '蔓を剪定する', text: '観察回数+1', cost: '次の実行で興奮+1' },
+    },
+    {
+      id: '異種No.062', name: '眠らない子供', level: 'yellow', ranks: [1, 2],
+      protocol: ['dark', 'sound', 'sedate'], banned: ['incense'],
+      desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。閉眼の記録はない。<br>特記：対象が眠ると、同じ区画にいる者も眠りに落ちる。照明を落とすと歩行が緩む。暗がりで子守唄の録音を流すと立ち止まる。立ち止まった後でなければ、鎮静剤は届かない。<br>監視映像では、実体の背丈が記録ごとに少しずつ違って見える。',
+      bannedWhy: '焚香は使用不可。香の煙を吸った職員から順に眠り、2名が目覚めなかった。',
+      obs: { card: 'dark', need: true, text: '照明を落とすと、歩く速さが目に見えて落ちた。' },
+      special: { id: 'lullaby', name: '子守唄', text: '興奮−3', cost: '施設被害+1' },
       latent: {
-        omen: '監視映像では、実体の背丈が記録ごとに少しずつ違って見える。',
+        extra: 'isolate',
         reveal: '手順の終盤、実体の輪郭が崩れ、少女ではない何かが現れかけた。',
       },
-      bannedWhy: '鏡面は使用不可。鏡に映った姿が、収容室の外を歩いていた。',
-      desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。<br>特記：閉眼の記録なし。監視映像の確認担当者から、睡眠障害の報告が続いている。',
+    },
+    {
+      id: '異種No.079', name: '恋する乙女', level: 'yellow', ranks: [1, 2],
+      protocol: ['mirror', 'isolate', 'feed'], banned: ['incense'],
+      desc: '概要：フランス人形の外見。男性を見ると強く活性化する。<br>特記：鏡に映った自分の姿を見ている間は、男性への関心が薄れる。見とれている間に区画を閉じた回のみ、職員に負傷がなかった。閉じ込めた後、菓子を差し入れると静かになる。<br>固有：男性職員が配属されていると、手順を実行するたびに興奮する。',
+      bannedWhy: '焚香は使用不可。香の匂いを、来客の合図と受け取る。',
+      obs: { card: 'mirror', need: true, text: '手鏡を差し入れると、扉の前から離れた。' },
+      special: { id: 'dress', name: '人形を着替えさせる', text: '手順の1枚の位置が確定', cost: '興奮+2' },
+      trait: 'love',
+    },
+    {
+      id: '異種No.093', name: '三秒遅れの影', level: 'yellow', ranks: [1, 2],
+      protocol: ['sound', 'mirror', 'isolate'], banned: ['sedate'],
+      desc: '概要：人型実体。影だけが本体の動きより三秒遅れてついてくる。<br>特記：一定のリズムの音で影の遅れが縮む。影は鏡に映すとその場に留まる。遅れたままの影を鏡に映した回では、影は本体と別の場所に留まった。留まった影ごと区画を閉じた回のみ、収容が記録されている。',
+      bannedWhy: '鎮静は使用不可。本体が眠ると、影だけが起きて歩き回る。',
+      obs: { card: 'sound', need: true, text: 'メトロノームを鳴らすと、影の遅れが一秒まで縮んだ。' },
+      special: { id: 'step', name: '影を踏む', text: '手順の1枚の位置が確定', cost: '次に収容する個体の初期興奮+1', needNext: true },
+    },
+    {
+      id: '異種No.115', name: '溺れた合唱団', level: 'yellow', ranks: [2],
+      protocol: ['cold', 'dark', 'sound', 'sedate'], banned: ['feed'],
+      desc: '概要：複数の声で歌う実体。歌を聞いた職員は、無意識に水場へ向かう。<br>特記：冷水をかけると声が小さくなる。暗所では歌う声が一つずつ減る。逆再生の歌で相殺できるが、声が大きく数の多いうちは相殺しきれない。歌が止んだ後にのみ眠る。',
+      bannedWhy: '給餌は使用不可。喉が潤い、声量が増す。',
+      obs: { card: 'dark', need: true, text: '照明を落とすと、合唱の声が一つ減った。' },
+      special: { id: 'sing', name: '一緒に歌う', text: '興奮−3', cost: '応急鎮静の残り−1' },
+    },
+    {
+      id: '異種No.103', name: '消えない影', level: 'red', ranks: [2],
+      protocol: ['dark', 'incense', 'cold', 'sedate'], banned: ['mirror'],
+      desc: '概要：床に落ちた影だけの実体。光を当てるほど濃くなる。<br>特記：照明を落とすと輪郭が薄れる。薄れた影は、煙の流れに沿って形を崩す。崩れた影は冷気で床に固まり、固まった後にのみ鎮静剤が染み込む。<br>固有：収容に失敗するたび、損傷が大きくなっていく。',
+      bannedWhy: '鏡面は使用不可。鏡に映った影が、もう一つの実体として数えられた。',
+      obs: { card: 'dark', need: true, text: '照明を一段落とすごとに、影の濃さが一段下がった。' },
+      special: { id: 'cutlight', name: '照明を絶つ', text: '興奮を0にする', cost: '次に収容する個体の初期興奮+2', needNext: true },
+      trait: 'escalate',
     },
   ];
 
@@ -194,7 +266,8 @@
 
   // ===== 職員 =====
   const SURNAMES = ['佐伯', '久住', '真壁', '槙野', '御影', '早瀬', '篠原', '宮守', '朽木', '芹沢', '氷室', '鳴海', '日下部', '葛城', '桐生', '高遠', '那須', '秋庭', '白石', '堂島', '五十嵐', '水無瀬', '宇佐見', '村雨'];
-  const GIVEN = ['誠', '透', '玲', '実', '奏', '亘', '凛', '静', '司', '律', '陽', '環', '駿', '澪', '恵', '航', '詩織', '直人', '弥生', '一樹', '紗季', '修', '朔', '冬子'];
+  const GIVEN_M = ['誠', '透', '亘', '司', '駿', '航', '直人', '一樹', '修', '朔', '陽', '実'];
+  const GIVEN_F = ['玲', '奏', '凛', '静', '澪', '恵', '詩織', '弥生', '紗季', '冬子', '環', '律'];
   const ROLES = ['投薬担当', '警備班', '記録係', '監視員', '搬入担当', '清掃員'];
   const STAFF_SIZE = 4;
 
@@ -202,10 +275,11 @@
     const names = new Set();
     const staff = [];
     while (staff.length < STAFF_SIZE) {
-      const name = `${pick(SURNAMES)} ${pick(GIVEN)}`;
+      const sex = Math.random() < 0.5 ? 'm' : 'f';
+      const name = `${pick(SURNAMES)} ${pick(sex === 'm' ? GIVEN_M : GIVEN_F)}`;
       if (names.has(name)) continue;
       names.add(name);
-      staff.push({ name, role: pick(ROLES), status: '勤務中', note: '' });
+      staff.push({ name, sex, role: pick(ROLES), status: '勤務中', note: '' });
     }
     return staff;
   }
@@ -227,13 +301,24 @@
         p.note = `${m.id} 収容室の隔壁破損後、所在を確認できず。捜索は打ち切られた。`;
       }
       addLog(state, `職員記録：${p.name}（${p.role}）を「${p.status}」に変更。`, 'meh');
+      if (p.status === '行方不明') staffLost(state);
     } else if (kind === 'injury') {
       const p = pick(active);
       p.status = '殉職';
       p.note = `${m.id} の鎮圧作業中に死亡。遺体の一部は回収されていない。`;
       addLog(state, `職員記録：${p.name}（${p.role}）を「殉職」に変更。`, 'bad');
+      staffLost(state);
     } else if (kind === 'collapse') {
       active.forEach((p) => { p.status = '行方不明'; p.note = '第七収容区画の封鎖時、区画内に残留。以後の記録なし。'; });
+    }
+  }
+
+  // 固有「数える者」：職員が1人減るたびに興奮+1
+  function staffLost(state) {
+    const def = monsterDef(current(state).id);
+    if (def.trait === 'count' && state.status === 'playing') {
+      addLog(state, `${def.id}：数え声が止み、最初から数え直し始めた。（興奮+1）`, 'meh');
+      raiseAgitation(state, 1);
     }
   }
 
@@ -252,10 +337,6 @@
   const posName = (i, len) => (i === 0 ? '最初' : i === len - 1 ? '最後' : `${i + 1}番目`);
 
   // ===== 生成 =====
-  function makeProtocol(key, len, allowed) {
-    const others = shuffle(allowed.filter((c) => c !== key)).slice(0, len - 1);
-    return shuffle([key, ...others]);
-  }
 
   // 収容記録の補遺：その回の正解からカード1枚と順番を選び、必ず本物のヒントとして書く
   function makeRecordHint(protocol, style, latent) {
@@ -329,11 +410,13 @@
   function newRun(rankIndex) {
     const rank = Math.max(0, Math.min(RANKS.length - 1, rankIndex | 0));
     const R = RANKS[rank];
-    const monsters = shuffle(MONSTERS).map((m) => {
+    // その階級の担当から3体を引く（手順と使用禁止カードは個体ごとに固定）
+    const roster = MONSTERS.filter((m) => m.ranks.includes(rank));
+    const monsters = shuffle(roster.length ? roster : MONSTERS).slice(0, 3).map((m) => {
       const allowed = CARD_IDS.filter((c) => !m.banned.includes(c));
-      const protocol = makeProtocol(m.key, pick(R.lengths), allowed);
-      // 潜在異常をもつ異種：露呈したときに足される1枚を最初に決めておく（手札には最初から入れる）
-      const extra = m.latent ? pick(allowed.filter((c) => !protocol.includes(c))) : null;
+      const protocol = m.protocol.slice();
+      // 潜在異常をもつ異種：露呈したときに足される1枚（手札には最初から入れる）
+      const extra = m.latent ? m.latent.extra : null;
       // ダミーは潜在異常の1枚とは別に確保する（新人でも所見が2つそろうように）
       const base = extra ? makeHand([...protocol, extra], allowed, R.dummies) : makeHand(protocol, allowed, R.dummies);
       const plainHand = base.filter((c) => c !== extra);
@@ -349,11 +432,14 @@
       const verifyQueue = signs.map(verifyClue);
       // 予兆：観察1〜4回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
       if (extra) pool.splice(rand(3), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
+      // この個体ならではの観察記録（必ず本物）を観察1〜3回目のどこかに入れる
+      if (m.obs) pool.splice(rand(3), 0, { text: `${m.obs.text}（→ ${cn(m.obs.card)}${m.obs.need ? 'が必要' : 'は使うべきでない'}）` });
       // 誤情報：観察の1〜2回目のどちらかに必ず1件ずつ混ぜる（観察を減らしても避けられない）
       const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
       for (const k of kinds) pool.splice(rand(2), 0, makeLie(protocol, k, plainHand));
       return {
         id: m.id,
+        level: m.level,
         protocol,
         hand,
         clues: makeMemos(protocol, R.lies === 0),
@@ -369,7 +455,7 @@
       };
     });
     return {
-      version: 11,
+      version: 12,
       stages: [],
       rank,
       monsters,
@@ -555,6 +641,15 @@
     m.observed++;
     let clue = m.cluePool.shift();
     if ((state.stages || []).includes(3)) clue = addNoise(m, clue);
+    const def = monsterDef(m.id);
+    if (def.trait === 'wet' && m.observeStreak >= 1) {
+      clue = { text: '（記録の紙が濡れて判読不能）', smudged: true };
+      addLog(state, `${def.id}：続けて観察したため、記録の紙が水を吸って読めなくなった。`, 'meh');
+    } else if (m.pendingSmudge) {
+      clue = { text: '（灰に汚れて判読不能）', smudged: true };
+      m.pendingSmudge = false;
+    }
+    m.observeStreak = (m.observeStreak || 0) + 1;
     m.clues.push(clue);
     addLog(state, `観察：${clue.text}`, 'sys');
     if ((m.verifyQueue || []).length) {
@@ -586,13 +681,125 @@
     state.slots.splice(i, 1);
   }
 
+  // ===== 特別対応：個体ごとに1つ。手順の枠の外で使える（1体につき1回。必ず代償か条件つき） =====
+  function unknownPositions(m) {
+    const known = [m.record && m.record.pos !== undefined ? m.record.pos : -1].concat(m.revealed || []);
+    return m.protocol.map((c, i) => i).filter((i) => !known.includes(i));
+  }
+  // 使えない理由を返す（使えるなら空文字）
+  function specialBlock(state, m) {
+    const sp = monsterDef(m.id).special;
+    if (!sp) return '特別対応なし';
+    if (m.specialUsed) return '実施済み';
+    if (sp.needNext && state.index + 1 >= state.monsters.length) return '次に収容する個体がいない';
+    if (sp.id === 'even' && state.observesLeft <= 0) return '観察回数が残っていない';
+    if (sp.id === 'sing' && !(state.sedativesLeft > 0)) return '応急鎮静が残っていない';
+    if (['callback', 'dress', 'step'].includes(sp.id) && !unknownPositions(m).length) return '位置はすべて判明している';
+    if (['even', 'sweep', 'lullaby', 'sing', 'cutlight'].includes(sp.id) && m.agitation === 0) return '対象は落ち着いている';
+    return '';
+  }
+  function bumpNext(state, n) {
+    const next = state.monsters[state.index + 1];
+    if (next) next.agitation = Math.min(MAX_AGITATION - 1, next.agitation + n);
+  }
+  function revealOne(state, m, how) {
+    const i = pick(unknownPositions(m));
+    m.revealed = (m.revealed || []).concat(i);
+    stageNote(m, `特別対応（${how}）：手順の${posName(i, m.protocol.length)}は「${cn(m.protocol[i])}」。`);
+    addLog(state, `${how}：手順の${posName(i, m.protocol.length)}は「${cn(m.protocol[i])}」だと分かった。`, 'ok');
+  }
+  function calm(m, n) { m.agitation = Math.max(0, m.agitation - n); }
+
+  function special(state) {
+    if (state.status !== 'playing') return false;
+    const m = current(state);
+    if (specialBlock(state, m)) return false;
+    const sp = monsterDef(m.id).special;
+    m.specialUsed = true;
+    switch (sp.id) {
+      case 'even':
+        state.observesLeft--;
+        calm(m, 2);
+        addLog(state, '特別対応「数を揃える」：職員を1名入れて人数を偶数にした。数え声が落ち着く。（興奮−2・観察回数−1）', 'ok');
+        break;
+      case 'close':
+        state.observesLeft++;
+        m.nextExecAgitation = (m.nextExecAgitation || 0) + 1;
+        addLog(state, '特別対応「頁を閉じる」：開いていた本をすべて閉じた。乾いた頁から記録を書き写せる。（観察回数+1・次の実行で興奮+1）', 'ok');
+        break;
+      case 'prune':
+        state.observesLeft++;
+        m.nextExecAgitation = (m.nextExecAgitation || 0) + 1;
+        addLog(state, '特別対応「蔓を剪定する」：伸びた蔓を切り落とした。視界が開け、観察しやすくなる。対象は傷を気にしている。（観察回数+1・次の実行で興奮+1）', 'ok');
+        break;
+      case 'sweep': {
+        calm(m, 2);
+        const readable = m.clues.filter((c) => !c.sys && !c.exp && !c.smudged && !c.exposed);
+        if (readable.length) {
+          const c = pick(readable);
+          Object.assign(c, { text: '（灰に汚れて判読不能）', smudged: true, lie: false, memo: false });
+          addLog(state, '特別対応「灰を掃く」：床の灰を掃き出した。舞った灰で、記録の1枚が読めなくなった。（興奮−2）', 'ok');
+        } else {
+          m.pendingSmudge = true;
+          addLog(state, '特別対応「灰を掃く」：床の灰を掃き出した。舞った灰が記録用紙に積もっている。次の観察記録は読めない。（興奮−2）', 'ok');
+        }
+        break;
+      }
+      case 'callback':
+        revealOne(state, m, '名前を呼び返す');
+        addLog(state, '扉の向こうの声が、呼び返された名前を繰り返している。（興奮+2）', 'meh');
+        raiseAgitation(state, 2);
+        break;
+      case 'dress':
+        revealOne(state, m, '人形を着替えさせる');
+        addLog(state, '人形は着替えの間、職員の手をじっと見ていた。（興奮+2）', 'meh');
+        raiseAgitation(state, 2);
+        break;
+      case 'step':
+        revealOne(state, m, '影を踏む');
+        bumpNext(state, 1);
+        addLog(state, '踏まれた影は三秒後に剥がれ、隣の区画へ滑っていった。（次に収容する個体の興奮+1）', 'meh');
+        break;
+      case 'lullaby':
+        calm(m, 3);
+        addLog(state, '特別対応「子守唄」：館内放送で子守唄を流した。対象は足を止めたが、聞いていた職員の何人かが持ち場で眠り込んだ。（興奮−3・被害+1）', 'meh');
+        addDamage(state, 1);
+        break;
+      case 'sing':
+        state.sedativesLeft--;
+        calm(m, 3);
+        addLog(state, '特別対応「一緒に歌う」：投薬班が歌に加わった。声が揃い、合唱が静まる。投薬班はそのまま水場へ向かった。（興奮−3・応急鎮静の残り−1）', 'meh');
+        break;
+      case 'cutlight':
+        m.agitation = 0;
+        bumpNext(state, 2);
+        addLog(state, '特別対応「照明を絶つ」：区画の主電源を落とした。影は動かなくなったが、隣接区画の照明も落ち、待機中の個体が騒いでいる。（興奮→0・次に収容する個体の興奮+2）', 'meh');
+        break;
+    }
+    return true;
+  }
+
   // 手順を実行。結果の配列を返す（'ok' / 'reverse' / 'none'）
   function execute(state) {
     const m = current(state);
     if (state.status !== 'playing' || state.slots.length !== m.protocol.length) return null;
     const def = monsterDef(m.id);
     m.attempts++;
+    m.observeStreak = 0;
     addLog(state, `── 手順実行 #${m.attempts}：${state.slots.map(cn).join(' → ')}`, 'sys');
+    if (m.nextExecAgitation) {
+      addLog(state, `特別対応の代償：対象が実行前から気が立っている。（興奮+${m.nextExecAgitation}）`, 'meh');
+      raiseAgitation(state, m.nextExecAgitation);
+      m.nextExecAgitation = 0;
+    }
+    // 固有「恋する乙女」：男性職員が配属されていると、実行のたびに興奮
+    if (def.trait === 'love' && state.status === 'playing') {
+      const men = (state.staff || []).filter((p) => p.sex === 'm' && (p.status === '勤務中' || p.status === '負傷'));
+      if (men.length) {
+        addLog(state, `${def.id}：作業に立ち会う${men[0].name}（${men[0].role}）を見つめている。（興奮+1）`, 'meh');
+        raiseAgitation(state, 1);
+      }
+    }
     const results = [];
     let revealed = false;
     state.slots.forEach((c, i) => {
@@ -625,6 +832,17 @@
         raiseAgitation(state, 2);
       }
     });
+    const failed = results.some((r) => r !== 'ok');
+    // 固有「消えない影」：失敗するたび、損傷が大きくなる
+    if (failed && def.trait === 'escalate' && state.status === 'playing') {
+      m.fails = (m.fails || 0) + 1;
+      if (m.fails > 1) {
+        addLog(state, `${def.id}：影が失敗した手順の跡をなぞり、区画の損傷を広げた。（被害+${m.fails - 1}）`, 'bad');
+        addDamage(state, m.fails - 1);
+      } else {
+        addLog(state, `${def.id}：影が手順の跡に留まっている。次に失敗すれば、損傷は広がる。`, 'meh');
+      }
+    }
     if (state.status === 'playing' && (results.includes('reverse') || results.includes('banned'))) spreadUnrest(state, '手順の逸脱');
     const mark = { ok: '○', reverse: '×', none: '−', banned: '✖禁' };
     m.clues.push({ exp: true, text: `実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || (revealed ? '（中断）' : '?')}`).join(' → ')}` });
@@ -654,7 +872,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 11 && s.status === 'playing' ? s : null;
+      return s && s.version === 12 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -725,13 +943,14 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${def.desc}${def.latent ? '<br>' + def.latent.omen : ''}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}<br>補遺：${m.record ? m.record.text : ''}
+      <div class="mdesc">${def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}<br>補遺：${m.record ? m.record.text : ''}
       ${(m.signs || []).length ? '<div class="signs">行動所見（2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
       使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       <div class="buttons">
       <button id="btn-sedative" ${state.sedativesLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>応急鎮静 興奮−${SEDATIVE_AMOUNT}（残り${state.sedativesLeft || 0}回）</button>
+      ${def.special ? `<button id="btn-special" class="special" ${specialBlock(state, m) ? 'disabled' : ''} title="${specialBlock(state, m)}">特別対応「${def.special.name}」 ${def.special.text}／代償：${def.special.cost}${m.specialUsed ? '（実施済み）' : '（1回）'}</button>` : ''}
       ${R.suppress ? ((state.stages || []).includes(6)
         ? '<button id="btn-suppress" disabled>緊急鎮圧（職員負傷のため実施不可）</button>'
         : `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧 興奮→0（残り${state.suppressLeft}回）</button>`) : ''}
@@ -770,7 +989,7 @@
     $('hand-title').textContent = `手札（${m.hand.length}枚）`;
     $('hand').innerHTML = m.hand.map((id) => cardHtml(id, id === m.taboo ? 'used taboo' : state.slots.includes(id) ? 'used' : '')).join('');
     $('staff').innerHTML = '<h3>配属職員（第' + (state.term || 1) + '期）</h3>' + (state.staff || []).map((p) =>
-      `<span class="staff st-${p.status}">${p.name}<small>${p.role}・${p.status}</small></span>`).join('');
+      `<span class="staff st-${p.status}">${p.name}<small>${p.role}・${p.sex === 'f' ? '女' : '男'}・${p.status}</small></span>`).join('');
     const stages = STAGES.filter((st) => (state.stages || []).includes(st.at));
     $('sector').classList.toggle('hidden', !stages.length);
     $('sector').innerHTML = '<h3>区画状態</h3><ul>' + stages.map((st) => `<li><b>被害${st.at}：${st.title}</b>　${st.text}</li>`).join('') + '</ul>';
@@ -852,6 +1071,7 @@
     $('monster-panel').onclick = (e) => {
       if (e.target.id === 'btn-suppress') { suppress(state); update(); }
       if (e.target.id === 'btn-sedative') { sedative(state); update(); }
+      if (e.target.id === 'btn-special') { special(state); update(); }
     };
     $('btn-roster').onclick = () => { renderRoster(); $('roster').classList.remove('hidden'); };
     $('btn-roster-close').onclick = () => $('roster').classList.add('hidden');
@@ -878,7 +1098,7 @@
   }
 
   // テストやデバッグ用に公開
-  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, sedative, placeCard, execute, makeProtocol, makeCluePool,
+  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, sedative, placeCard, execute, special, makeCluePool,
     getState: () => state, setState: (s) => { state = s; update(); } };
 
   bind();

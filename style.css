@@ -124,6 +124,7 @@ button.primary { background: #4a5f3a; border-color: #6f8a5a; color: #fff; }
 .waiting { margin-top: 10px; border-top: 1px dashed #3a4236; padding-top: 6px; }
 .waiting .small { font-size: .8rem; }
 #btn-suppress { margin-top: 8px; }
+#btn-special { border-color: #8a6f3a; color: #e8d6a8; }
 
 /* 異種レベル */
 .lv-green { color: #6fcf6f; font-weight: bold; }
