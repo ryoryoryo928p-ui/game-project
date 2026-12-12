@@ -334,21 +334,24 @@
       const protocol = makeProtocol(m.key, pick(R.lengths), allowed);
       // 潜在異常をもつ異種：露呈したときに足される1枚を最初に決めておく（手札には最初から入れる）
       const extra = m.latent ? pick(allowed.filter((c) => !protocol.includes(c))) : null;
-      const hand = extra ? makeHand([...protocol, extra], allowed, Math.max(0, R.dummies - 1)) : makeHand(protocol, allowed, R.dummies);
-      const plainHand = hand.filter((c) => c !== extra);
+      // ダミーは潜在異常の1枚とは別に確保する（新人でも所見が2つそろうように）
+      const base = extra ? makeHand([...protocol, extra], allowed, R.dummies) : makeHand(protocol, allowed, R.dummies);
+      const plainHand = base.filter((c) => c !== extra);
+      // 使用禁止カードも手札に入る（罠）。手がかりの対象にはしない
+      const hand = CARD_IDS.filter((c) => base.includes(c) || m.banned.includes(c));
       const record = makeRecordHint(protocol, R.record, !!m.latent);
       const signs = makeSigns(protocol, plainHand, record.card);
       // 所見で扱うカードの「必要／不要」は、検証の手がかりとして出す
       const pool = makeCluePool(protocol, plainHand)
         .filter((p) => !((p.kind === 'need' || p.kind === 'noneed') && signs.some((sg) => sg.card === p.card)));
       pool.push(pool.shift()); // 所見の検証で「必要／不要」は出るので、先頭の弱い手がかりは後ろへ回す
-      // 誤情報を観察1〜4回目あたりに混ぜる
-      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
-      for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k, plainHand));
       // 検証：観察するたびに、通常の手がかりに加えて所見を1つずつ検証する（必ず本物）
       const verifyQueue = signs.map(verifyClue);
-      // 予兆：観察2〜4回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
-      if (extra) pool.splice(1 + rand(3), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
+      // 予兆：観察1〜4回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
+      if (extra) pool.splice(rand(3), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
+      // 誤情報：観察の1〜2回目のどちらかに必ず1件ずつ混ぜる（観察を減らしても避けられない）
+      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
+      for (const k of kinds) pool.splice(rand(2), 0, makeLie(protocol, k, plainHand));
       return {
         id: m.id,
         protocol,
@@ -427,7 +430,7 @@
   // ===== 被害の段階：被害と引き換えに情報が開く =====
   // 一度起きた段階は、補修で被害が減っても元に戻らない
   const STAGES = [
-    { at: 3, title: '監視系統に障害', text: '監視映像にノイズが混入。以後の観察記録は一部が判読しにくい。混乱の中、対象の禁忌が1つ判明した。' },
+    { at: 3, title: '監視系統に障害', text: '監視映像にノイズが混入。以後の観察記録は一部が判読しにくい。混乱の中、手順に不要なカードが1枚判明した。' },
     { at: 6, title: '職員負傷', text: '鎮圧班が負傷し、緊急鎮圧は実施できない。搬送された職員の証言から、手順の1枚の正しい位置が判明した。' },
     { at: 8, title: '隔壁の連鎖損傷', text: '隣接区画の隔壁にも亀裂。待機中の対象が騒いでいる（興奮+2）。破れた壁越しに、隣室の記録の一部が読める。' },
   ];
@@ -451,11 +454,11 @@
     const m = current(state);
     addLog(state, `■ 区画状態更新（被害${st.at}）：${st.title}。${st.text}`, 'bad');
     if (st.at === 3) {
-      // 禁忌：手札にあるが手順に使わないカードを1枚、使えないように示す
-      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo && c !== m.extra);
+      // 不要カードの判明：手札にあるが手順に使わないカードを1枚、使えないように示す（使用禁止カードは除く）
+      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo && c !== m.extra && !monsterDef(m.id).banned.includes(c));
       if (cand.length) {
         m.taboo = pick(cand);
-        stageNote(m, `区画状態（被害3）：対象は「${cn(m.taboo)}」を受け付けない。禁忌として手札から外す。`);
+        stageNote(m, `区画状態（被害3）：対象は「${cn(m.taboo)}」を受け付けない。不要として手札から外す。`);
       }
     } else if (st.at === 6) {
       state.suppressLeft = 0;
@@ -603,6 +606,13 @@
           revealLatent(state, m);
           revealed = true;
         }
+      } else if (monsterDef(m.id).banned.includes(c)) {
+        // 使用禁止カード：手札に紛れているが、使うと対象を激しく刺激する罠
+        results.push('banned');
+        const dmg = levelOf(state).reverseDamage + 1;
+        addLog(state, `${i + 1}. ${cn(c)}：使用禁止の手順を実施。対象が激昂した。（興奮+3・被害+${dmg}）`, 'bad');
+        addDamage(state, dmg);
+        raiseAgitation(state, 3);
       } else if (m.protocol.includes(c)) {
         results.push('reverse');
         const dmg = levelOf(state).reverseDamage;
@@ -615,8 +625,8 @@
         raiseAgitation(state, 2);
       }
     });
-    if (state.status === 'playing' && results.includes('reverse')) spreadUnrest(state, '手順の逸脱');
-    const mark = { ok: '○', reverse: '×', none: '−' };
+    if (state.status === 'playing' && (results.includes('reverse') || results.includes('banned'))) spreadUnrest(state, '手順の逸脱');
+    const mark = { ok: '○', reverse: '×', none: '−', banned: '✖禁' };
     m.clues.push({ exp: true, text: `実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || (revealed ? '（中断）' : '?')}`).join(' → ')}` });
     state.slots = [];
 
@@ -747,7 +757,7 @@
       : `この対象は${m.observed}回観察済み。` + (R.verify ? `${DEEP_OBSERVE}回目の観察で記録を照合できる。` : ''))
       + (left > 1 ? `（残り${left - 1}体のぶんも残しておくこと）` : '');
     $('rules-hint').innerHTML = R.lies
-      ? `観察回数は3体で共有。手がかりには<b>誤情報</b>も混じる（観察記録に1体${R.lies}件。走り書きが誤っていることもある）。<br>同じ対象を3回目以降に観察すると記録を照合して誤情報を暴けるが、興奮+${DEEP_AGITATION}。`
+      ? `観察回数は3体で共有。<b>誤情報</b>は観察の1〜2回目のどちらかに1体${R.lies}件、必ず混じる。走り書きも誤っていることがある（4割）。<br>同じ対象を3回目以降に観察すると、走り書きも含めて記録を照合し、誤情報を暴けるが興奮+${DEEP_AGITATION}。`
       : '観察回数は3体で共有。この階級では手がかりはすべて本物。';
 
     let slotHtml = '';
