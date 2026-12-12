@@ -136,3 +136,10 @@ button.primary { background: #4a5f3a; border-color: #6f8a5a; color: #fff; }
 .title { animation: flicker 7s infinite; }
 @keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: .35; } 94% { opacity: .9; } 95% { opacity: .2; } 96% { opacity: 1; } }
 .idno { border: 1px solid currentColor; border-radius: 3px; padding: 0 6px; letter-spacing: .05em; }
+/* 区画状態 */
+.sector { border-color: #6b2a2a; background: #1a1010; }
+.sector h3 { color: #ff6b6b; }
+.sector ul { margin: 0; padding-left: 18px; font-size: .85rem; }
+#clues li.sysnote { color: #ffb070; list-style: square; }
+.card.taboo { position: relative; opacity: .45; }
+.card.taboo::after { content: '禁忌'; position: absolute; inset: 40% 0 auto; text-align: center; color: #a02020; font-weight: bold; border: 2px solid #a02020; transform: rotate(-12deg); background: rgba(233,228,212,.85); }
