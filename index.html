@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>収容手順書 — 試作版</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="title">収容手順書 <span class="ver">試作版 v0.1</span></div>
+    <div id="facility"></div>
+  </header>
+
+  <!-- タイトル画面 -->
+  <section id="screen-title" class="screen">
+    <div class="doc">
+      <p class="stamp">機密</p>
+      <h1>収容手順書</h1>
+      <p>あなたは異常存在の収容担当官だ。<br>
+         運ばれてくる怪物の<b>正しい収容手順</b>は誰にも分からない。<br>
+         観察で手がかりを集め、手順カードを<b>正しい順番</b>で実行せよ。</p>
+      <p>順番を誤った手順は<b>逆効果</b>になる。被害が限界を超えれば施設は崩壊する。</p>
+      <div class="buttons">
+        <button id="btn-continue" class="primary">続きから</button>
+        <button id="btn-new" class="primary">新しく始める</button>
+        <button id="btn-howto">遊び方</button>
+      </div>
+      <p id="stats" class="muted"></p>
+    </div>
+  </section>
+
+  <!-- ゲーム画面 -->
+  <section id="screen-game" class="screen hidden">
+    <div class="grid">
+      <div class="panel" id="monster-panel"></div>
+      <div class="panel" id="notes-panel">
+        <h3>観察記録</h3>
+        <ul id="clues"></ul>
+        <button id="btn-observe">観察する</button>
+        <p class="hint">観察すると手がかりが増えるが、対象が興奮する（興奮+1）。<br>実験記録の記号：○＝正解　×＝必要だが順番違い　−＝不要</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h3>実行する手順（左から順番に実行）</h3>
+      <div id="slots"></div>
+      <div class="buttons">
+        <button id="btn-execute" class="primary">手順を実行</button>
+        <button id="btn-clear">並べ直す</button>
+      </div>
+      <h3>手札</h3>
+      <div id="hand"></div>
+    </div>
+
+    <div class="panel">
+      <h3>作業ログ</h3>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <!-- 結果画面 -->
+  <section id="screen-result" class="screen hidden">
+    <div class="doc">
+      <h1 id="result-title"></h1>
+      <p id="result-text"></p>
+      <div class="buttons">
+        <button id="btn-again" class="primary">もう一度</button>
+        <button id="btn-totitle">タイトルへ</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 遊び方 -->
+  <div id="howto" class="modal hidden">
+    <div class="doc">
+      <h2>遊び方</h2>
+      <ol>
+        <li>怪物ごとに、<b>3枚の手順カードを決まった順番</b>で行う「正解の手順」がある。毎回ランダムで、最初は分からない。</li>
+        <li>「観察する」で手がかりが1つ増える（怪物1体につき3回まで）。ただし怪物の<b>興奮</b>が1上がる。</li>
+        <li>手札のカードをクリックして枠に並べ、「手順を実行」。左から順に効果が出る。
+          <ul>
+            <li>正しいカードが正しい位置 → <b class="ok">成功</b>（興奮−1）</li>
+            <li>正しいカードが違う位置 → <b class="bad">逆効果</b>（興奮+2、被害+1）</li>
+            <li>この怪物に不要なカード → <b class="meh">効果なし</b>（興奮+1）</li>
+          </ul>
+        </li>
+        <li>3つとも成功すれば収容完了。施設の被害が1回復する。</li>
+        <li>興奮が5に達すると<b>脱走未遂</b>で被害+2。被害が10に達すると<b>施設崩壊</b>でゲームオーバー。</li>
+        <li>3体すべて収容すればクリア。進行は自動でブラウザに保存される。</li>
+      </ol>
+      <div class="buttons"><button id="btn-howto-close" class="primary">閉じる</button></div>
+    </div>
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
