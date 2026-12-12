@@ -111,6 +111,40 @@
     incense: { act: '焚香',         past: '香を焚いて',       sense: '甘い煙が立ちこめた' },
   };
 
+  // ===== 手がかりの型 =====
+  // 1. 所見（推論）：収容記録に書かれた行動の観察。カード名は出さないので、記録から「何が効きそうか」を推論する。
+  //    所見は2つ並び、1つは本当に手順に必要なカード、もう1つは手札にあるが無関係なカードを指す。
+  // 2. 検証（裏付け）：観察すると所見を1つずつ検証できる。結果は必ず本物で、必要か不要かがはっきりする。
+  // 3. 観察記録：これまでの「必要／不要・位置・順番」の手がかり（誤情報が混じることがある）。
+  // 文はカードごとに1つずつ。あとで増やすときはこの配列に足す。
+  const SIGN_TEXT = {
+    sedate:  { sign: ['心拍が常時異常に高い。休止状態が観測されたことは一度もない。'], yes: '投薬後、心拍がわずかに下がった', no: '投薬しても心拍は変わらなかった' },
+    isolate: { sign: ['開けた空間に出すと落ち着きなく動き回る。'], yes: '隔壁で囲うと動きが止まった', no: '隔壁で囲っても動きは変わらなかった' },
+    feed:    { sign: ['床や壁に、何かを齧った痕が増え続けている。'], yes: '餌を与えると齧る行動が止んだ', no: '餌には見向きもしなかった' },
+    dark:    { sign: ['照明の点滅に合わせて、職員の負傷が集中している。'], yes: '消灯すると攻撃行動が止んだ', no: '消灯しても行動は変わらなかった' },
+    sound:   { sign: ['無音の時間帯にだけ、壁を叩く音が記録される。'], yes: '低周波音を流すと叩く音が止んだ', no: '音を流しても叩く音は続いた' },
+    cold:    { sign: ['体表温度が高く、収容室の室温が上がり続けている。'], yes: '冷却すると活動が鈍った', no: '冷却しても活動量は同じだった' },
+    mirror:  { sign: ['観測窓に映った自分の姿を、長時間見つめていた。'], yes: '鏡板を立てるとその前から動かなくなった', no: '鏡板には関心を示さなかった' },
+    incense: { sign: ['担当職員の匂いを辿るように、壁沿いを移動する。'], yes: '香を焚くと追跡行動が止んだ', no: '香を焚いても追跡は続いた' },
+  };
+  const SIGN_MARK = ['甲', '乙'];
+
+  // 所見を2つ作る（必要なカード1つ＋無関係なカード1つ。並びはランダム）。補遺で分かるカードは避ける
+  function makeSigns(protocol, hand, avoid) {
+    const need = shuffle(protocol.filter((c) => c !== avoid))[0];
+    const dummy = shuffle(hand.filter((c) => !protocol.includes(c)))[0];
+    return shuffle([need, dummy].filter(Boolean)).map((c, i) => ({
+      mark: SIGN_MARK[i], card: c, needed: protocol.includes(c), text: pick(SIGN_TEXT[c].sign), checked: false,
+    }));
+  }
+  function verifyClue(sg) {
+    const T = SIGN_TEXT[sg.card];
+    return {
+      kind: sg.needed ? 'need' : 'noneed', card: sg.card, verify: sg.mark,
+      text: `所見${sg.mark}の検証：${sg.needed ? T.yes : T.no}。（→ ${cn(sg.card)}${sg.needed ? 'が必要' : 'は不要'}）`,
+    };
+  }
+
   // ===== ユーティリティ =====
   const rand = (n) => Math.floor(Math.random() * n);
   const pick = (arr) => arr[rand(arr.length)];
@@ -161,8 +195,8 @@
     return CARD_IDS.filter((c) => protocol.includes(c) || extra.includes(c));
   }
 
-  const needClue = (c) => ({ kind: 'need', text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
-  const noneedClue = (c) => ({ kind: 'noneed', text: pick(NONEED_TEXT[c]) + `（→ ${cn(c)}は不要）` });
+  const needClue = (c) => ({ kind: 'need', card: c, text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
+  const noneedClue = (c) => ({ kind: 'noneed', card: c, text: pick(NONEED_TEXT[c]) + `（→ ${cn(c)}は不要）` });
   const posClue = (c, i, len) => ({ kind: 'pos', text: `手順の${posName(i, len)}は「${cn(c)}」らしい。` });
   const orderClue = (a, b) => ({ kind: 'order', text: `「${cn(a)}」は「${cn(b)}」より先に行うべきだ。` });
 
@@ -205,27 +239,33 @@
       const allowed = CARD_IDS.filter((c) => !m.banned.includes(c));
       const protocol = makeProtocol(m.key, pick(R.lengths), allowed);
       const hand = makeHand(protocol, allowed, R.dummies);
-      const pool = makeCluePool(protocol, hand);
-      // 最初の手がかりは「必要/不要」系を1つ
-      const firstIdx = pool.findIndex((p) => p.kind === 'need' || p.kind === 'noneed');
-      const first = pool.splice(firstIdx, 1)[0];
-      // 誤情報を観察1〜4回目あたりに混ぜる（最初から見えている手がかりは本物）
+      const record = makeRecordHint(protocol, R.record);
+      const signs = makeSigns(protocol, hand, record.card);
+      // 所見で扱うカードの「必要／不要」は、検証の手がかりとして出す
+      const pool = makeCluePool(protocol, hand)
+        .filter((p) => !((p.kind === 'need' || p.kind === 'noneed') && signs.some((sg) => sg.card === p.card)));
+      pool.push(pool.shift()); // 所見の検証で「必要／不要」は出るので、先頭の弱い手がかりは後ろへ回す
+      // 誤情報を観察1〜4回目あたりに混ぜる
       const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
       for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k, hand));
+      // 検証：観察するたびに、通常の手がかりに加えて所見を1つずつ検証する（必ず本物）
+      const verifyQueue = signs.map(verifyClue);
       return {
         id: m.id,
         protocol,
         hand,
-        clues: [{ text: first.text }],
+        clues: [],
+        signs,
+        verifyQueue: verifyQueue.map((p) => ({ text: p.text, verify: p.verify })),
         cluePool: pool.map((p) => ({ text: p.text, lie: !!p.lie })),
         observed: 0,
         agitation: 0,
         attempts: 0,
-        record: makeRecordHint(protocol, R.record),
+        record,
       };
     });
     return {
-      version: 7,
+      version: 8,
       stages: [],
       rank,
       monsters,
@@ -386,6 +426,12 @@
     if ((state.stages || []).includes(3)) clue = addNoise(m, clue);
     m.clues.push(clue);
     addLog(state, `観察：${clue.text}`, 'sys');
+    if ((m.verifyQueue || []).length) {
+      const v = m.verifyQueue.shift();
+      m.clues.push(v);
+      (m.signs || []).forEach((sg) => { if (sg.mark === v.verify) sg.checked = true; });
+      addLog(state, `検証：${v.text}`, 'sys');
+    }
     // 深い観察：これまでの記録を照合し、誤情報をすべて暴く
     if (deep) {
       const lies = m.clues.filter((c) => c.lie && !c.exposed);
@@ -464,7 +510,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 7 && s.status === 'playing' ? s : null;
+      return s && s.version === 8 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -530,7 +576,9 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${def.desc}<br>補遺：${m.record ? m.record.text : ''}<br>使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
+      <div class="mdesc">${def.desc}<br>補遺：${m.record ? m.record.text : ''}
+      ${(m.signs || []).length ? '<div class="signs">行動所見（2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
+      使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       <div class="buttons">
