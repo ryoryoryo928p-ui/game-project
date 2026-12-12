@@ -143,3 +143,5 @@ button.primary { background: #4a5f3a; border-color: #6f8a5a; color: #fff; }
 #clues li.sysnote { color: #ffb070; list-style: square; }
 .card.taboo { position: relative; opacity: .45; }
 .card.taboo::after { content: '禁忌'; position: absolute; inset: 40% 0 auto; text-align: center; color: #a02020; font-weight: bold; border: 2px solid #a02020; transform: rotate(-12deg); background: rgba(233,228,212,.85); }
+.signs { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #5a6a55; font-size: .85rem; }
+.signs .checked { color: #6fcf6f; font-size: .75rem; border: 1px solid #6fcf6f; border-radius: 3px; padding: 0 4px; }
