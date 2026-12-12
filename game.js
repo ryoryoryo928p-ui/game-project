@@ -337,12 +337,38 @@
       `${cn(b)}の前に、必ず${cn(a)}。`,
     ]);
   }
-  function makeMemos(protocol, honest) {
+  // チュートリアル枠以外の走り書きは、順番をそのまま書かない（「続けてやった」「端だった」程度）
+  function vagueMemo(protocol, truth) {
+    const len = protocol.length;
+    if (Math.random() < 0.5) {
+      // 隣り合う2枚（どちらが先かは書かない）。誤りなら、実際は隣り合わない2枚
+      const far = [];
+      for (let i = 0; i < len; i++) for (let j = i + 2; j < len; j++) far.push([i, j]);
+      const k = rand(len - 1);
+      const [i, j] = truth || !far.length ? [k, k + 1] : pick(far);
+      const [a, b] = shuffle([protocol[i], protocol[j]]);
+      return pick([
+        `${cn(a)}と${cn(b)}は、間を空けずに続けてやった。どっちが先だったかは覚えていない。`,
+        `${cn(a)}、${cn(b)}。この2つは続けてやる。順番は……思い出せない。`,
+      ]);
+    }
+    // 端かどうか（最初か最後か、までは書かない）
+    const i = rand(len);
+    const edge = i === 0 || i === len - 1;
+    const sayEdge = truth ? edge : !edge;
+    return sayEdge
+      ? pick([`${cn(protocol[i])}は端だった。最初か最後か、どっちかだ。`, `${cn(protocol[i])}を真ん中に置くな。`])
+      : pick([`${cn(protocol[i])}は端じゃない。間に挟んだ。`, `${cn(protocol[i])}を最初や最後にやった奴は、戻ってこなかった。`]);
+  }
+
+  function makeMemos(protocol, honest, tutorial) {
     const truth = honest || Math.random() < MEMO_TRUE_RATE;
     const len = protocol.length;
-    const kind = pick(['pos', 'order']);
+    const kind = tutorial ? pick(['pos', 'order']) : 'vague';
     let text;
-    if (kind === 'pos') {
+    if (kind === 'vague') {
+      text = vagueMemo(protocol, truth);
+    } else if (kind === 'pos') {
       const i = rand(len);
       const c = truth ? protocol[i] : pick(protocol.filter((x) => x !== protocol[i]));
       text = memoText('pos', c, null, i, len);
@@ -567,6 +593,8 @@
       const notes = tutorial ? null : shuffle([
         ...protocol.map((c) => (c === vague ? { text: VAGUE_NOTE } : { card: c, text: m.facts[c] })),
         ...(m.lore || []).map((t) => ({ text: t })),
+        // 使用禁止の理由は特記に紛れ込ませる（見出しにはしない）。チュートリアル枠だけは見出しで教える
+        { text: m.bannedWhy.replace(/^.+?は使用不可。/, ''), banned: true },
       ]);
       // 行動所見：塗り潰された1枚を探すためだけに使う（上級のみ）
       const signs = vague ? makeSigns([vague], plainHand.filter((c) => c === vague || !protocol.includes(c)), null) : [];
@@ -583,7 +611,7 @@
         level: m.level,
         protocol,
         hand,
-        clues: makeMemos(protocol, R.lies === 0),
+        clues: makeMemos(protocol, R.lies === 0, tutorial),
         signs,
         verifyQueue: verifyQueue.map((p) => ({ text: p.text, verify: p.verify })),
         cluePool: pool.map((p) => ({ text: p.text, lie: !!p.lie })),
@@ -1222,7 +1250,7 @@
       <div class="mname">${def.name}${def.variants ? `<span class="muted" style="font-size:.6em">　記録 第${m.variant + 1}版</span>` : ''}</div>
       <div class="mdesc">${m.notes ? def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span><br>' : ''}${addendaOf(def).length ? `<div class="addenda">補遺（収容${containedCount(def.id)}回）${addendaOf(def).map((t, k) => `<div>${k + 1}. ${t}</div>`).join('')}</div>` : ''}
       ${(m.signs || []).length ? '<div class="signs">行動所見（塗り潰された処置の手がかり。2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
-      使用禁止：<b>${m.banned.map(cn).join('・')}</b>　${m.bannedWhy}</div>
+      ${m.notes ? '' : `使用禁止：<b>${m.banned.map(cn).join('・')}</b>　${m.bannedWhy}`}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       <div class="buttons">
