@@ -145,3 +145,15 @@ button.primary { background: #4a5f3a; border-color: #6f8a5a; color: #fff; }
 .card.taboo::after { content: '禁忌'; position: absolute; inset: 40% 0 auto; text-align: center; color: #a02020; font-weight: bold; border: 2px solid #a02020; transform: rotate(-12deg); background: rgba(233,228,212,.85); }
 .signs { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #5a6a55; font-size: .85rem; }
 .signs .checked { color: #6fcf6f; font-size: .75rem; border: 1px solid #6fcf6f; border-radius: 3px; padding: 0 4px; }
+/* 職員 */
+#staff { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; }
+#staff h3 { width: 100%; margin: 0; }
+.staff { font-size: .85rem; border: 1px solid #3a4236; border-radius: 3px; padding: 2px 6px; }
+.staff small { color: #7f8a78; margin-left: 6px; }
+.staff.st-負傷 { border-color: #c9a227; }
+.staff.st-殉職, .staff.st-行方不明 { border-color: #a02020; text-decoration: line-through; color: #8a8f85; }
+#roster .doc { max-height: 85vh; overflow-y: auto; }
+table.roster { width: 100%; border-collapse: collapse; font-size: .85rem; }
+table.roster th, table.roster td { border-bottom: 1px solid #b9b19a; padding: 4px 6px; text-align: left; vertical-align: top; }
+table.roster tr.st-殉職 td, table.roster tr.st-行方不明 td { color: #6a1a1a; }
+table.roster td:nth-child(-n+4) { white-space: nowrap; }

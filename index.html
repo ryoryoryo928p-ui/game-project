@@ -9,7 +9,7 @@
 <body>
 <div id="app">
   <header>
-    <div class="title">異種収容局 <span class="ver">試作版 v0.8</span></div>
+    <div class="title">異種収容局 <span class="ver">試作版 v0.9</span></div>
     <div id="facility"></div>
   </header>
 
@@ -28,6 +28,7 @@
       <div class="buttons">
         <button id="btn-continue" class="primary">続きから</button>
         <button id="btn-new" class="primary">新しく始める</button>
+        <button id="btn-roster">職員名簿</button>
         <button id="btn-howto">遊び方</button>
       </div>
       <p id="stats" class="muted"></p>
@@ -60,6 +61,8 @@
       <div id="hand"></div>
     </div>
 
+    <div class="panel" id="staff"></div>
+
     <div class="panel">
       <h3>作業ログ</h3>
       <div id="log"></div>
@@ -77,6 +80,17 @@
       </div>
     </div>
   </section>
+
+  <!-- 職員名簿 -->
+  <div id="roster" class="modal hidden">
+    <div class="doc">
+      <p class="stamp">閲覧制限</p>
+      <h2>職員名簿</h2>
+      <p class="muted">異種収容局 第七収容区画　配属職員の記録（新しい順）</p>
+      <div id="roster-body"></div>
+      <div class="buttons"><button id="btn-roster-close" class="primary">閉じる</button></div>
+    </div>
+  </div>
 
   <!-- 遊び方 -->
   <div id="howto" class="modal hidden">
