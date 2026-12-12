@@ -34,13 +34,13 @@
   //   level   : 担当する怪物の異種レベル（管理部長・施設長でレッドを追加予定）
   const RANKS = [
     { name: '新人研究員', observes: 8, lies: 0, verify: false, chain: false, suppress: 0, sedatives: 3, level: 'green', dummies: 1, record: 0,
-      intro: '担当は異種レベル・グリーンの5体から3体。手がかりはすべて本物。失敗しても被害は小さい。',
+      intro: '担当は異種レベル・グリーンの8体から3体。手がかりは基本的に本物（嘘をつく個体を除く）。失敗しても被害は小さい。',
       unlock: '' },
     { name: '若手研究員', observes: 10, lies: 1, verify: true, chain: false, suppress: 1, sedatives: 3, level: 'yellow', dummies: 2, record: 1,
-      intro: '担当は異種レベル・イエローの3体。記録に誤情報が1件ずつ紛れ込む。',
+      intro: '担当はイエローを中心とした5体から3体。記録に誤情報が1件ずつ紛れ込む。',
       unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
     { name: '上級研究員', observes: 12, lies: 1, verify: true, chain: true, suppress: 2, sedatives: 2, level: 'yellow', dummies: 3, record: 2,
-      intro: 'イエローに加え、4枚の手順の個体やレッドの個体を含む5体から3体。騒ぎは隣接区画の待機中の個体にも伝わる。',
+      intro: 'イエローに加え、4枚の手順の個体やレッドの個体を含む7体から3体。騒ぎは隣接区画の待機中の個体にも伝わる。',
       unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
   ];
 
@@ -61,8 +61,9 @@
   //   protocol: 正解の手順（固定）  banned: 使用禁止カード（手札に紛れ込む罠）
   //   obs     : この個体ならではの観察記録（必ず本物）
   //   special : 手順の枠の外で使える特別対応（1体につき1回。必ず代償か条件つき）
-  //   trait   : 固有の性質（count / wet / love / escalate）
+  //   trait   : 固有の性質（count / wet / love / escalate / nodamage）
   //   latent  : 潜在異常（作業中に本来の異常性が露呈し、異種レベルが上がる）
+  //   lies    : 階級に関係なく混じる誤情報の数（嘘をつく個体）  initAgitation: 搬入時の興奮
   const MONSTERS = [
     {
       id: '異種No.031', name: '数える者', level: 'green', ranks: [0],
@@ -151,6 +152,53 @@
       obs: { card: 'dark', need: true, text: '照明を一段落とすごとに、影の濃さが一段下がった。' },
       special: { id: 'cutlight', name: '照明を絶つ', text: '興奮を0にする', cost: '次に収容する個体の初期興奮+2', needNext: true },
       trait: 'escalate',
+    },
+    {
+      id: '異種No.008', name: '殿様ガエル', level: 'green', ranks: [0],
+      protocol: ['feed', 'isolate', 'sedate'], banned: ['mirror'],
+      desc: '概要：人の言葉を話す、体長10センチほどのトノサマガエル。頭にちょんまげを結っている。職員に偉そうに命令し、背くと「打首」と連呼する。話す以外は、ただのカエルである。<br>特記：まず献上品（餌）を差し出すと機嫌が直る。機嫌のよいうちに隔壁で囲った区画へ「御殿でございます」と案内すると、自ら入る。御殿に入った後に鎮静剤を勧めると「苦しゅうない」と言って眠る。順序を違えると「無礼者」と叫ぶが、それ以上の被害は確認されていない。<br>固有：興奮しても施設に被害は出ない（使用禁止カードを除く）。',
+      bannedWhy: '鏡面は使用不可。自分のちょんまげを見て激怒し、半日「打首」と叫び続けた。担当職員1名が異動を申し出た。',
+      obs: { card: 'feed', need: true, text: '蠅を差し入れると、「苦しゅうない」と言って命令をやめた。' },
+      special: { id: 'audience', name: '謁見する', text: '手がかり1件（興奮は上がらない）', cost: '観察回数−1' },
+      trait: 'nodamage',
+    },
+    {
+      id: '異種No.056', name: 'おしゃべりドクロ', level: 'green', ranks: [0],
+      protocol: ['sound', 'dark', 'isolate'], banned: ['sedate'],
+      desc: '概要：台に安置された頭蓋骨。常に関西弁で独り言を言い、人の気配がすると3倍の速さで話しかけてくる。<br>特記：話の3回に1回は嘘である（観察の1〜2回目のどちらかに、必ず嘘が1件混じる）。音を流すと聞き入って口数が減る。黙った後に照明を落とすと、眼窩の奥の光が消える。光が消えてから区画を閉じた回のみ、翌朝まで静かだった。<br>固有：この個体の観察記録には、新人の担当でも嘘が混じる。',
+      bannedWhy: '鎮静は使用不可。骨に薬は効かず、注射の痛みについて6時間喋り続けた。',
+      obs: { card: 'sound', need: true, text: 'ラジオを流すと、「ええ曲やな」と言ったきり黙った。' },
+      special: { id: 'nod', name: '相槌を打つ', text: '手がかり1件（観察回数を使わない）', cost: '興奮+2' },
+      lies: 1,
+    },
+    {
+      id: '異種No.024', name: '幸せの青い鳥', level: 'green', ranks: [0, 1],
+      protocol: ['dark', 'isolate', 'sedate'], banned: ['mirror'],
+      desc: '概要：青い羽のカラス。収容室内の木に巣を作り、常駐している。餌を与えると、宝石や装飾品と交換してくれる。<br>特記：暗くなると巣に戻る。巣に戻った後に区画を閉じれば、外へ出ようとしない。閉じ込めた後に鎮静剤を与えると眠る。宝石を持ち続けた職員は、この鳥を外に放ちたい衝動に駆られる。見つけても、幸せにはならない。<br>監視映像では、巣の中の羽が青ではない色に見えることがある。',
+      bannedWhy: '鏡面は使用不可。鏡の中の自分を仲間と思い、群れを呼ぶ。',
+      obs: { card: 'dark', need: true, text: '照明を落とすと、鳥は巣に戻って動かなくなった。' },
+      special: { id: 'trade', name: '餌と宝石を交換する', text: '観察回数+2 か 被害−1', cost: '収容後に「放つ」の誘惑が残る（押すと被害+3）' },
+      latent: {
+        extra: 'feed',
+        reveal: '手順の終盤、羽の青が剥がれ落ち、下から別の色が覗いた。鳥は空腹を訴えるように鳴いている。',
+      },
+    },
+    {
+      id: '異種No.012', name: '今なお動く古時計', level: 'yellow', ranks: [1, 2],
+      protocol: ['cold', 'dark', 'isolate'], banned: ['sound'],
+      desc: '概要：老いた男性の実体。揺り椅子に腰かけて眠り続け、揺れは正確に1秒間隔。<br>特記：時計が12時を指すと活性化し、「ボーン」と12回発する。聞いた職員は時間の感覚を失う。冷やすと揺れの間隔が伸びる。対象は明るさで時刻を判断しており、揺れが伸びた後に照明を落とすと、時刻を見失って眠りが深まる。時刻を見失っている間に区画を閉じた回のみ、12時の鐘が鳴らなかった。',
+      bannedWhy: '音響は使用不可。外部のリズムに揺れが同調し、鐘が13回鳴った。13回目を聞いた職員の勤務記録は、その日付で止まっている。',
+      obs: { card: 'cold', need: true, text: '区画を冷やすと、揺れの間隔が1秒から3秒に伸びた。' },
+      special: { id: 'rewind', name: '針を戻す', text: '興奮−3', cost: '次の観察記録が判読不能になる' },
+    },
+    {
+      id: '異種No.120', name: 'タウロスミノ', level: 'yellow', ranks: [2],
+      protocol: ['feed', 'incense', 'sedate', 'isolate'], banned: ['mirror'],
+      desc: '概要：上半身が人間の男性、下半身がホルスタインの実体。常に泣いている。意思疎通は可能だが情緒が不安定で、赤いものを見ると暴れる。<br>特記：空腹のうちは泣き止まない。食べ終えた後に香を焚くと、泣き声が落ち着く。落ち着いた後でなければ、鎮静剤を受け入れない。眠った後に区画を閉じた回のみ、隔壁に蹄の痕が残らなかった。<br>固有：収容室の赤い警告ランプのため、搬入時から興奮している（初期興奮2）。',
+      bannedWhy: '鏡面は使用不可。自分の姿を見て泣き崩れ、そのまま4日間泣き続けた。',
+      obs: { card: 'incense', need: true, text: '香を焚くと、しゃくり上げる間隔が長くなった。' },
+      special: { id: 'listen', name: '話を聞く', text: '興奮−3', cost: '観察回数−1' },
+      initAgitation: 2,
     },
   ];
 
@@ -435,7 +483,7 @@
       // この個体ならではの観察記録（必ず本物）を観察1〜3回目のどこかに入れる
       if (m.obs) pool.splice(rand(3), 0, { text: `${m.obs.text}（→ ${cn(m.obs.card)}${m.obs.need ? 'が必要' : 'は使うべきでない'}）` });
       // 誤情報：観察の1〜2回目のどちらかに必ず1件ずつ混ぜる（観察を減らしても避けられない）
-      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
+      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, Math.max(R.lies, m.lies || 0));
       for (const k of kinds) pool.splice(rand(2), 0, makeLie(protocol, k, plainHand));
       return {
         id: m.id,
@@ -447,7 +495,7 @@
         verifyQueue: verifyQueue.map((p) => ({ text: p.text, verify: p.verify })),
         cluePool: pool.map((p) => ({ text: p.text, lie: !!p.lie })),
         observed: 0,
-        agitation: 0,
+        agitation: m.initAgitation || 0,
         attempts: 0,
         record,
         extra,
@@ -494,7 +542,10 @@
   function raiseAgitation(state, n) {
     const m = current(state);
     m.agitation = Math.max(0, m.agitation + n);
-    if (m.agitation >= MAX_AGITATION) {
+    if (m.agitation >= MAX_AGITATION && monsterDef(m.id).trait === 'nodamage') {
+      m.agitation = BREACH_RESET;
+      addLog(state, `${m.id}：「打首じゃ！ 打首じゃ！」と連呼している。施設に被害はない。`, 'meh');
+    } else if (m.agitation >= MAX_AGITATION) {
       const dmg = levelOf(state).breachDamage;
       m.agitation = BREACH_RESET;
       addLog(state, `⚠ 警報。${m.id} 収容室の隔壁に亀裂。館内放送「当該区画の職員は直ちに退避せよ」（被害+${dmg}）`, 'bad');
@@ -638,6 +689,14 @@
     const cost = observeCost(state, m);
     const deep = isDeep(state, m);
     state.observesLeft--;
+    drawClue(state, m, deep);
+    raiseAgitation(state, cost);
+    return true;
+  }
+
+  // 観察記録を1件引く（観察と、一部の特別対応で使う）
+  function drawClue(state, m, deep) {
+    if (!m.cluePool.length) return false;
     m.observed++;
     let clue = m.cluePool.shift();
     if ((state.stages || []).includes(3)) clue = addNoise(m, clue);
@@ -666,7 +725,6 @@
       else addLog(state, '照合：ここまでの記録に誤りは見つからなかった。', 'ok');
       m.verified = true;
     }
-    raiseAgitation(state, cost);
     return true;
   }
 
@@ -694,8 +752,10 @@
     if (sp.needNext && state.index + 1 >= state.monsters.length) return '次に収容する個体がいない';
     if (sp.id === 'even' && state.observesLeft <= 0) return '観察回数が残っていない';
     if (sp.id === 'sing' && !(state.sedativesLeft > 0)) return '応急鎮静が残っていない';
+    if (['audience', 'listen'].includes(sp.id) && state.observesLeft <= 0) return '観察回数が残っていない';
+    if (['audience', 'nod'].includes(sp.id) && !m.cluePool.length) return 'これ以上の記録はない';
     if (['callback', 'dress', 'step'].includes(sp.id) && !unknownPositions(m).length) return '位置はすべて判明している';
-    if (['even', 'sweep', 'lullaby', 'sing', 'cutlight'].includes(sp.id) && m.agitation === 0) return '対象は落ち着いている';
+    if (['even', 'sweep', 'lullaby', 'sing', 'cutlight', 'rewind', 'listen'].includes(sp.id) && m.agitation === 0) return '対象は落ち着いている';
     return '';
   }
   function bumpNext(state, n) {
@@ -710,11 +770,12 @@
   }
   function calm(m, n) { m.agitation = Math.max(0, m.agitation - n); }
 
-  function special(state) {
+  function special(state, opt) {
     if (state.status !== 'playing') return false;
     const m = current(state);
     if (specialBlock(state, m)) return false;
     const sp = monsterDef(m.id).special;
+    if (sp.id === 'trade' && opt === 'repair' && state.damage <= 0) return false;
     m.specialUsed = true;
     switch (sp.id) {
       case 'even':
@@ -770,12 +831,54 @@
         calm(m, 3);
         addLog(state, '特別対応「一緒に歌う」：投薬班が歌に加わった。声が揃い、合唱が静まる。投薬班はそのまま水場へ向かった。（興奮−3・応急鎮静の残り−1）', 'meh');
         break;
+      case 'audience':
+        state.observesLeft--;
+        addLog(state, '特別対応「謁見する」：殿に拝謁した。「面を上げい」。長い自慢話の中に、使えそうな話が一つあった。（観察回数−1・興奮は上がらない）', 'ok');
+        drawClue(state, m, false);
+        break;
+      case 'nod': {
+        addLog(state, '特別対応「相槌を打つ」：「ほんまですか」「へえ」と返し続けた。ドクロの話が止まらない。（興奮+2）', 'meh');
+        drawClue(state, m, false);
+        raiseAgitation(state, 2);
+        break;
+      }
+      case 'rewind':
+        calm(m, 3);
+        m.pendingSmudge = true;
+        addLog(state, '特別対応「針を戻す」：壁の時計の針を戻した。揺れが一拍遅れ、対象の眠りが深くなる。記録係の時計も止まっている。次の観察記録は読めない。（興奮−3）', 'ok');
+        break;
+      case 'listen':
+        state.observesLeft--;
+        calm(m, 3);
+        addLog(state, '特別対応「話を聞く」：記録係が対象の話を最後まで聞いた。泣き声が小さくなる。記録係はその日、観察に戻らなかった。（興奮−3・観察回数−1）', 'ok');
+        break;
+      case 'trade':
+        m.jewel = true;
+        if (opt === 'repair') {
+          state.damage--;
+          addLog(state, '特別対応「餌と宝石を交換する」：餌と引き換えに、青い石を受け取った。売却して損傷区画を補修した。石は職員の一人が、そのまま預かっている。（被害−1）', 'ok');
+        } else {
+          state.observesLeft += 2;
+          addLog(state, '特別対応「餌と宝石を交換する」：餌と引き換えに、青い石を受け取った。石を覗くと、記録の書かれていない部分まで見える気がする。（観察回数+2）', 'ok');
+        }
+        break;
       case 'cutlight':
         m.agitation = 0;
         bumpNext(state, 2);
         addLog(state, '特別対応「照明を絶つ」：区画の主電源を落とした。影は動かなくなったが、隣接区画の照明も落ち、待機中の個体が騒いでいる。（興奮→0・次に収容する個体の興奮+2）', 'meh');
         break;
     }
+    return true;
+  }
+
+  // 青い鳥と宝石を交換したあと：収容後も「放つ」の誘惑が残る（今の個体の興奮→0、被害+3）
+  function release(state) {
+    if (state.status !== 'playing' || !state.releaseReady || state.released) return false;
+    const m = current(state);
+    state.released = true;
+    m.agitation = 0;
+    addLog(state, '宝石を預かっていた職員が、青い鳥の収容室を開けた。鳥は廊下を飛び抜け、どの区画も一瞬だけ静かになった。誰も幸せにはならなかった。（興奮→0・被害+3）', 'bad');
+    addDamage(state, 3);
     return true;
   }
 
@@ -822,7 +925,7 @@
         raiseAgitation(state, 3);
       } else if (m.protocol.includes(c)) {
         results.push('reverse');
-        const dmg = levelOf(state).reverseDamage;
+        const dmg = def.trait === 'nodamage' ? 0 : levelOf(state).reverseDamage;
         addLog(state, `${i + 1}. ${cn(c)}：順番の誤り。逆効果。対象が激しく暴れている。（興奮+2・被害+${dmg}）`, 'bad');
         addDamage(state, dmg);
         raiseAgitation(state, 2);
@@ -853,6 +956,10 @@
       const healed = state.damage > 0 ? 1 : 0;
       state.damage -= healed;
       addLog(state, `■ ${def.id}「${def.name}」収容完了。記録を更新した。${healed ? '損傷区画を補修（被害−1）' : ''}`, 'ok');
+      if (m.jewel) {
+        state.releaseReady = true;
+        addLog(state, '宝石を預かった職員が、あの鳥を外に放してやりたい、と繰り返している。', 'meh');
+      }
       if (state.index + 1 >= state.monsters.length) {
         state.status = 'won';
         addLog(state, '本日の収容業務を終了する。日誌には「異常なし」と記入しておく。', 'ok');
@@ -947,10 +1054,11 @@
       ${(m.signs || []).length ? '<div class="signs">行動所見（2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
       使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
-      <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
+      <div class="hint">${def.trait === 'nodamage' ? 'この個体は興奮しても、順番を誤っても施設に被害は出ない（使用禁止カードを除く）' : `興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}`}</div>
       <div class="buttons">
       <button id="btn-sedative" ${state.sedativesLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>応急鎮静 興奮−${SEDATIVE_AMOUNT}（残り${state.sedativesLeft || 0}回）</button>
-      ${def.special ? `<button id="btn-special" class="special" ${specialBlock(state, m) ? 'disabled' : ''} title="${specialBlock(state, m)}">特別対応「${def.special.name}」 ${def.special.text}／代償：${def.special.cost}${m.specialUsed ? '（実施済み）' : '（1回）'}</button>` : ''}
+      ${def.special && def.special.id === 'trade' ? `<button id="btn-special" data-opt="observe" class="special" ${specialBlock(state, m) ? 'disabled' : ''}>特別対応「${def.special.name}」 観察回数+2</button><button id="btn-special2" data-opt="repair" class="special" ${specialBlock(state, m) || state.damage <= 0 ? 'disabled' : ''}>特別対応「${def.special.name}」 被害−1</button><div class="hint">代償：${def.special.cost}（どちらか1回）</div>` : def.special ? `<button id="btn-special" class="special" ${specialBlock(state, m) ? 'disabled' : ''} title="${specialBlock(state, m)}">特別対応「${def.special.name}」 ${def.special.text}／代償：${def.special.cost}${m.specialUsed ? '（実施済み）' : '（1回）'}</button>` : ''}
+      ${state.releaseReady && !state.released ? '<button id="btn-release" class="danger">青い鳥を放つ　興奮→0／被害+3</button>' : ''}
       ${R.suppress ? ((state.stages || []).includes(6)
         ? '<button id="btn-suppress" disabled>緊急鎮圧（職員負傷のため実施不可）</button>'
         : `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧 興奮→0（残り${state.suppressLeft}回）</button>`) : ''}
@@ -975,7 +1083,9 @@
       ? 'この対象の記録は照合済み。'
       : `この対象は${m.observed}回観察済み。` + (R.verify ? `${DEEP_OBSERVE}回目の観察で記録を照合できる。` : ''))
       + (left > 1 ? `（残り${left - 1}体のぶんも残しておくこと）` : '');
-    $('rules-hint').innerHTML = R.lies
+    $('rules-hint').innerHTML = (!R.lies && def.lies)
+      ? '観察回数は3体で共有。この個体は嘘をつく：観察の1〜2回目のどちらかに必ず嘘が1件混じる（新人は照合できないので、記録と見比べて推理する）。'
+      : R.lies
       ? `観察回数は3体で共有。<b>誤情報</b>は観察の1〜2回目のどちらかに1体${R.lies}件、必ず混じる。走り書きも誤っていることがある（4割）。<br>同じ対象を3回目以降に観察すると、走り書きも含めて記録を照合し、誤情報を暴けるが興奮+${DEEP_AGITATION}。`
       : '観察回数は3体で共有。この階級では手がかりはすべて本物。';
 
@@ -1071,7 +1181,8 @@
     $('monster-panel').onclick = (e) => {
       if (e.target.id === 'btn-suppress') { suppress(state); update(); }
       if (e.target.id === 'btn-sedative') { sedative(state); update(); }
-      if (e.target.id === 'btn-special') { special(state); update(); }
+      if (/^btn-special/.test(e.target.id)) { special(state, e.target.dataset.opt); update(); }
+      if (e.target.id === 'btn-release') { release(state); update(); }
     };
     $('btn-roster').onclick = () => { renderRoster(); $('roster').classList.remove('hidden'); };
     $('btn-roster-close').onclick = () => $('roster').classList.add('hidden');
@@ -1098,7 +1209,7 @@
   }
 
   // テストやデバッグ用に公開
-  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, sedative, placeCard, execute, special, makeCluePool,
+  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, sedative, placeCard, execute, special, release, makeCluePool,
     getState: () => state, setState: (s) => { state = s; update(); } };
 
   bind();
