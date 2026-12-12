@@ -9,7 +9,7 @@
 <body>
 <div id="app">
   <header>
-    <div class="title">異種収容局 <span class="ver">試作版 v0.5</span></div>
+    <div class="title">異種収容局 <span class="ver">試作版 v0.6</span></div>
     <div id="facility"></div>
   </header>
 
@@ -36,6 +36,7 @@
 
   <!-- ゲーム画面 -->
   <section id="screen-game" class="screen hidden">
+    <div id="sector" class="panel sector hidden"></div>
     <div class="grid">
       <div class="panel" id="monster-panel"></div>
       <div class="panel" id="notes-panel">
@@ -95,6 +96,13 @@
         </li>
         <li>3つとも成功すれば収容完了。施設の被害が1回復する。</li>
         <li>興奮が6に達すると<b>隔壁が破られかけ</b>、被害（グリーン+1、イエロー+2、レッド+3）。被害が10に達すると<b>区画封鎖</b>でゲームオーバー。</li>
+        <li><b>区画状態</b>：被害が溜まると区画が壊れていくが、引き換えに情報が開く。
+          <ul>
+            <li>被害3：監視系統に障害。以後の観察記録はカード名が2択で読みにくくなる。代わりに対象の<b>禁忌</b>（使わないカード）が1枚判明。</li>
+            <li>被害6：職員負傷。緊急鎮圧が使えなくなる。代わりに手順の1枚の<b>正しい位置</b>が判明。</li>
+            <li>被害8：隔壁の連鎖損傷。待機中の対象の興奮+2。代わりに<b>次の対象の記録</b>が1つ読める。</li>
+          </ul>
+        </li>
         <li><b>異種レベル</b>：怪物の危険度。<b class="lv-green">グリーン</b>（普通）・<b class="lv-yellow">イエロー</b>（危険）・<b class="lv-red">レッド</b>（危険すぎ）。高いほど失敗の被害が大きい。</li>
         <li>3体すべて収容すればクリア。進行は自動でブラウザに保存される。</li>
         <li><b>昇進</b>：今の最高階級でクリアすると次の階級に上がる。上がるほど怪物は難しくなるが、できることも増える。下の階級もいつでも選べる。

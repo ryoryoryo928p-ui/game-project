@@ -224,7 +224,8 @@
       };
     });
     return {
-      version: 5,
+      version: 6,
+      stages: [],
       rank,
       monsters,
       observesLeft: R.observes,
@@ -257,10 +258,9 @@
     m.agitation = Math.max(0, m.agitation + n);
     if (m.agitation >= MAX_AGITATION) {
       const dmg = levelOf(state).breachDamage;
-      state.damage += dmg;
       m.agitation = BREACH_RESET;
       addLog(state, `⚠ 警報。${m.id} 収容室の隔壁に亀裂。館内放送「当該区画の職員は直ちに退避せよ」（被害+${dmg}）`, 'bad');
-      checkCollapse(state);
+      addDamage(state, dmg);
       if (state.status === 'playing') spreadUnrest(state, '隔壁の損傷');
     }
   }
@@ -272,6 +272,74 @@
     if (!waiting.length) return;
     waiting.forEach((w) => { w.agitation = Math.min(MAX_AGITATION - 1, w.agitation + 1); });
     addLog(state, `館内放送「${why}を確認。隣接区画の対象に動揺あり」（待機中の対象の興奮+1）`, 'meh');
+  }
+
+  // ===== 被害の段階：被害と引き換えに情報が開く =====
+  // 一度起きた段階は、補修で被害が減っても元に戻らない
+  const STAGES = [
+    { at: 3, title: '監視系統に障害', text: '監視映像にノイズが混入。以後の観察記録は一部が判読しにくい。混乱の中、対象の禁忌が1つ判明した。' },
+    { at: 6, title: '職員負傷', text: '鎮圧班が負傷し、緊急鎮圧は実施できない。搬送された職員の証言から、手順の1枚の正しい位置が判明した。' },
+    { at: 8, title: '隔壁の連鎖損傷', text: '隣接区画の隔壁にも亀裂。待機中の対象が騒いでいる（興奮+2）。破れた壁越しに、隣室の記録の一部が読める。' },
+  ];
+
+  function addDamage(state, n) {
+    state.damage += n;
+    checkCollapse(state);
+    if (state.status !== 'playing') return;
+    state.stages = state.stages || [];
+    for (const st of STAGES) {
+      if (state.damage >= st.at && !state.stages.includes(st.at)) {
+        state.stages.push(st.at);
+        triggerStage(state, st);
+      }
+    }
+  }
+
+  function stageNote(m, text) { m.clues.push({ sys: true, text }); }
+
+  function triggerStage(state, st) {
+    const m = current(state);
+    addLog(state, `■ 区画状態更新（被害${st.at}）：${st.title}。${st.text}`, 'bad');
+    if (st.at === 3) {
+      // 禁忌：手札にあるが手順に使わないカードを1枚、使えないように示す
+      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo);
+      if (cand.length) {
+        m.taboo = pick(cand);
+        stageNote(m, `区画状態（被害3）：対象は「${cn(m.taboo)}」を受け付けない。禁忌として手札から外す。`);
+      }
+    } else if (st.at === 6) {
+      state.suppressLeft = 0;
+      const known = m.record && m.record.pos !== undefined ? m.record.pos : -1;
+      const cand = m.protocol.map((c, i) => i).filter((i) => i !== known && !(m.revealed || []).includes(i));
+      if (cand.length) {
+        const i = pick(cand);
+        m.revealed = (m.revealed || []).concat(i);
+        stageNote(m, `区画状態（被害6）：負傷者の証言。手順の${posName(i, m.protocol.length)}は「${cn(m.protocol[i])}」だった、と。`);
+      }
+    } else if (st.at === 8) {
+      const waiting = state.monsters.slice(state.index + 1);
+      waiting.forEach((w) => { w.agitation = Math.min(MAX_AGITATION - 1, w.agitation + 2); });
+      const next = waiting[0];
+      if (next) {
+        const k = next.cluePool.findIndex((c) => !c.lie);
+        if (k >= 0) {
+          const c = next.cluePool.splice(k, 1)[0];
+          next.clues.push({ sys: true, text: `隣室の記録（被害8で判読）：${c.text}` });
+          addLog(state, `隣室 ${next.id} の記録を一部判読した。搬入されたら観察記録に載っている。`, 'meh');
+        }
+      }
+    }
+  }
+
+  // 被害3以降：観察記録の一部が判読しにくくなる（カード名が2択になる）
+  function addNoise(m, clue) {
+    const named = m.hand.filter((c) => clue.text.includes(cn(c)));
+    if (!named.length) return clue;
+    const c = pick(named);
+    const others = m.hand.filter((o) => o !== c && !clue.text.includes(cn(o)));
+    if (!others.length) return clue;
+    const pair = shuffle([cn(c), cn(pick(others))]).join('／');
+    return Object.assign({}, clue, { noisy: true, text: clue.text.split(cn(c)).join(`${pair}（判読不能）`) });
   }
 
   function suppress(state) {
@@ -301,7 +369,8 @@
     const deep = isDeep(state, m);
     state.observesLeft--;
     m.observed++;
-    const clue = m.cluePool.shift();
+    let clue = m.cluePool.shift();
+    if ((state.stages || []).includes(3)) clue = addNoise(m, clue);
     m.clues.push(clue);
     addLog(state, `観察：${clue.text}`, 'sys');
     // 深い観察：これまでの記録を照合し、誤情報をすべて暴く
@@ -319,7 +388,7 @@
   function placeCard(state, cardId) {
     if (state.status !== 'playing') return;
     const m = current(state);
-    if (state.slots.length >= m.protocol.length || state.slots.includes(cardId) || !m.hand.includes(cardId)) return;
+    if (state.slots.length >= m.protocol.length || state.slots.includes(cardId) || !m.hand.includes(cardId) || cardId === m.taboo) return;
     state.slots.push(cardId);
   }
 
@@ -344,9 +413,8 @@
       } else if (m.protocol.includes(c)) {
         results.push('reverse');
         const dmg = levelOf(state).reverseDamage;
-        state.damage += dmg;
         addLog(state, `${i + 1}. ${cn(c)}：順番の誤り。逆効果。対象が激しく暴れている。（興奮+2・被害+${dmg}）`, 'bad');
-        checkCollapse(state);
+        addDamage(state, dmg);
         raiseAgitation(state, 2);
       } else {
         results.push('none');
@@ -383,7 +451,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 5 && s.status === 'playing' ? s : null;
+      return s && s.version === 6 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -452,11 +520,14 @@
       <div class="mdesc">${def.desc}<br>補遺：${m.record ? m.record.text : ''}<br>使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
-      ${R.suppress ? `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧（残り${state.suppressLeft}回）</button>` : ''}
+      ${R.suppress ? ((state.stages || []).includes(6)
+        ? '<button id="btn-suppress" disabled>緊急鎮圧（職員負傷のため実施不可）</button>'
+        : `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧（残り${state.suppressLeft}回）</button>`) : ''}
       ${waitingHtml(state)}`;
 
     $('clues').innerHTML = m.clues.map((c) => {
       if (c.exp) return `<li><span class="tag">${c.text.replace(/：.*/, '')}</span>：${c.text.replace(/^[^：]*：/, '')}</li>`;
+      if (c.sys) return `<li class="sysnote">${c.text}</li>`;
       if (c.exposed) return `<li class="lie"><s>${c.text}</s> <span class="liemark">誤情報</span></li>`;
       return `<li>${c.text}</li>`;
     }).join('');
@@ -483,7 +554,10 @@
     }
     $('slots').innerHTML = slotHtml;
     $('hand-title').textContent = `手札（${m.hand.length}枚）`;
-    $('hand').innerHTML = m.hand.map((id) => cardHtml(id, state.slots.includes(id) ? 'used' : '')).join('');
+    $('hand').innerHTML = m.hand.map((id) => cardHtml(id, id === m.taboo ? 'used taboo' : state.slots.includes(id) ? 'used' : '')).join('');
+    const stages = STAGES.filter((st) => (state.stages || []).includes(st.at));
+    $('sector').classList.toggle('hidden', !stages.length);
+    $('sector').innerHTML = '<h3>区画状態</h3><ul>' + stages.map((st) => `<li><b>被害${st.at}：${st.title}</b>　${st.text}</li>`).join('') + '</ul>';
     $('btn-execute').disabled = state.slots.length !== m.protocol.length;
 
     $('log').innerHTML = state.log.map((l) => `<div class="${l.cls}">${l.text}</div>`).join('');
