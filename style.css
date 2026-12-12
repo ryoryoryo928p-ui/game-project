@@ -173,3 +173,5 @@ table.roster td:nth-child(-n+4) { white-space: nowrap; }
 #bgm-controls { display: flex; align-items: center; gap: 6px; }
 #btn-bgm-mute { padding: 4px 8px; font-size: .95rem; line-height: 1; }
 #bgm-volume { width: 90px; accent-color: #6f8a5a; }
+.blackout { color: #222; letter-spacing: -1px; }
+.blackout small { color: #6a6455; letter-spacing: 0; }
