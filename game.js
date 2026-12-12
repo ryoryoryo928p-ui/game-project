@@ -1138,6 +1138,7 @@
   }
 
   function renderTitle() {
+    if (window.Bgm) Bgm.sync(null); // タイトルでは静かな土台だけ
     $('btn-continue').classList.toggle('hidden', !load());
     $('facility').innerHTML = '';
     const maxRank = loadRank();
@@ -1155,6 +1156,7 @@
 
   function render() {
     if (!state) return;
+    if (window.Bgm) Bgm.sync(state); // BGMの緊張度（興奮・被害・異種レベル）を反映
     const R = rankOf(state);
     $('facility').innerHTML = `<span class="muted">${R.name}　</span>施設被害 ${meter(state.damage, MAX_DAMAGE)} <span>${state.damage}/${MAX_DAMAGE}</span>`
       + `<span class="muted">　収容 ${state.contained}/${state.monsters.length}</span>`;
@@ -1284,6 +1286,7 @@
       $('result-text').innerHTML = `被害が限界に達し、第七収容区画は外部から封鎖された。収容を確認できた対象は ${state.contained}体。<br>担当者の安否は記録されていない。この記録は次の担当者に引き継がれる。`;
     }
     show('result');
+    if (window.Bgm) Bgm.jingle(state.status); // クリア／区画封鎖のジングル
   }
 
   function update() {
