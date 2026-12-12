@@ -114,3 +114,5 @@ button.primary { background: #4a5f3a; border-color: #6f8a5a; color: #fff; }
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }
 }
+#clues li.lie { color: #7f8a78; }
+#clues .liemark { color: #ff6b6b; font-size: .75rem; border: 1px solid #ff6b6b; border-radius: 3px; padding: 0 4px; }
