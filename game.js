@@ -67,7 +67,7 @@
   //   lies    : 階級に関係なく混じる誤情報の数（嘘をつく個体）  initAgitation: 搬入時の興奮
   const MONSTERS = [
     {
-      id: '異種No.031', name: '数える者', level: 'green', ranks: [0],
+      id: '異種No.031', ordered: true, name: '数える者', level: 'green', ranks: [0],
       protocol: ['isolate', 'feed', 'sedate'], banned: ['sound'],
       desc: '概要：石膏に似た質感の老人像。収容室内の人数を、小声で数え続けている。<br>特記：入室者が奇数の回にのみ数え声が乱れ、像の位置が変わる。隔壁を閉じて数を確定させると、数え声は止む。数え終えた像は、差し入れた食物を「一人分」として受け取る。満ちた後でなければ、鎮静剤は効かない。<br>固有：職員の数が減ると、数え直すように興奮する。',
       bannedWhy: '音響は使用不可。反響した声まで数え始め、数の合わなくなった職員が1名、区画から出てこなかった。',
@@ -78,7 +78,8 @@
     {
       id: '異種No.044', name: '濡れた図書室', level: 'green', ranks: [0],
       protocol: ['cold', 'dark', 'incense'], banned: ['mirror'],
-      desc: '概要：書架の並ぶ収容室そのもの。水の滴る音が止まず、本を開くと文字が消える。<br>特記：室温を下げると滴りが凍り、音が止む。凍った後に照明を落とすと、消えた文字が暗がりに浮かぶ。浮かんだ文字は、香を焚くと紙に定着する。<br>固有：続けて観察すると、記録の紙が濡れて読めなくなる。',
+      desc: '概要：書架の並ぶ収容室そのもの。水の滴る音が止まず、本を開くと文字が消える。<br>固有：続けて観察すると、記録の紙が濡れて読めなくなる。',
+      facts: {'cold': '室温を下げると、滴りが凍って音が止む。', 'dark': '照明を落とすと、消えた文字が暗がりに浮かぶ。', 'incense': '香の煙に触れた文字は、紙に定着する。'},
       bannedWhy: '鏡面は使用不可。鏡に映った頁から文字が抜け出し、壁を伝って隣室へ移った。',
       obs: { card: 'cold', need: true, text: '冷却を始めると、滴りの音が途切れた。' },
       special: { id: 'close', name: '頁を閉じる', text: '観察回数+1', cost: '次の実行で興奮+1' },
@@ -87,7 +88,8 @@
     {
       id: '異種No.061', name: '灰を吐く炉守', level: 'green', ranks: [0],
       protocol: ['incense', 'cold', 'sedate'], banned: ['dark'],
-      desc: '概要：老人の外見。咳のたびに灰を吐き、収容室の温度が上がる。明るい場所では大人しい。<br>特記：煙の多い部屋では咳が止まる。咳が出ている間に急に冷やすと、体内の炉が暴れる。咳と熱が収まった後にのみ、眠りにつく。',
+      desc: '概要：老人の外見。咳のたびに灰を吐き、収容室の温度が上がる。明るい場所では大人しい。',
+      facts: {'incense': '煙の多い部屋では咳が止まる。', 'cold': '冷やすと体内の炉の熱が下がる。ただし時機を誤ると、炉が暴れる。', 'sedate': '鎮静剤で眠りにつくことがある。'},
       bannedWhy: '遮光は使用不可。暗所では体内の燃焼が増す。',
       obs: { card: 'incense', need: true, text: '焚香を焚くと、灰の量が目に見えて減った。' },
       special: { id: 'sweep', name: '灰を掃く', text: '興奮−2', cost: '手がかり1つが灰で判読不能になる' },
@@ -95,7 +97,8 @@
     {
       id: '異種No.077', name: '鏡裏の配達員', level: 'green', ranks: [0],
       protocol: ['mirror', 'isolate', 'dark'], banned: ['sound'],
-      desc: '概要：姿は見えない。収容室の扉を叩き、職員の声そっくりに名前を呼ぶ。<br>特記：鏡にだけ本当の姿が映る。姿を見られると隅に逃げる。隅に追い込んだ後に区画を閉じ、照明を落とすと、鏡像ごと気配が消える。',
+      desc: '概要：姿は見えない。収容室の扉を叩き、職員の声そっくりに名前を呼ぶ。',
+      facts: {'mirror': '鏡にだけ本当の姿が映る。', 'isolate': '区画を閉じると、声の届く範囲が狭まる。', 'dark': '照明を落とすと、気配が薄れる。'},
       bannedWhy: '音響は使用不可。拡声されると、全室の扉から声がする。',
       obs: { card: 'sound', need: false, text: '録音を再生したら、声が一つ増えた。' },
       special: { id: 'callback', name: '名前を呼び返す', text: '手順の1枚の位置が確定', cost: '興奮+2' },
@@ -103,7 +106,8 @@
     {
       id: '異種No.089', name: '飢えた温室', level: 'green', ranks: [0],
       protocol: ['feed', 'dark', 'cold'], banned: ['incense'],
-      desc: '概要：植物の群生体。光を浴びると蔓が伸び、空腹時は職員へ蔓を伸ばす。<br>特記：満腹時は蔓を引く。冷気で休眠する。伸びたままの蔓を冷やした回では、凍った蔓が隔壁を割った。',
+      desc: '概要：植物の群生体。光を浴びると蔓が伸び、空腹時は職員へ蔓を伸ばす。',
+      facts: {'feed': '満腹になると蔓を引く。', 'dark': '光を浴びると蔓が伸びる。暗所では伸びない。', 'cold': '冷気で休眠する。'},
       bannedWhy: '焚香は使用不可。煙を吸うと開花し、胞子を撒く。',
       obs: { card: 'dark', need: true, text: '照明を当てると、蔓の伸びる速度が上がった。' },
       special: { id: 'prune', name: '蔓を剪定する', text: '観察回数+1', cost: '次の実行で興奮+1' },
@@ -111,7 +115,9 @@
     {
       id: '異種No.062', name: '眠らない子供', level: 'yellow', ranks: [1, 2],
       protocol: ['dark', 'sound', 'sedate'], banned: ['incense'],
-      desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。閉眼の記録はない。<br>特記：対象が眠ると、同じ区画にいる者も眠りに落ちる。照明を落とすと歩行が緩む。暗がりで子守唄の録音を流すと立ち止まる。立ち止まった後でなければ、鎮静剤は届かない。<br>監視映像では、実体の背丈が記録ごとに少しずつ違って見える。',
+      desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。閉眼の記録はない。<br>監視映像では、実体の背丈が記録ごとに少しずつ違って見える。',
+      facts: {'dark': '照明を落とすと歩行が緩む。', 'sound': '子守唄の録音を流すと、立ち止まることがある。', 'sedate': '鎮静剤が届けば眠る。'},
+      lore: ['対象が眠ると、同じ区画にいる者も眠りに落ちる。'],
       bannedWhy: '焚香は使用不可。香の煙を吸った職員から順に眠り、2名が目覚めなかった。',
       obs: { card: 'dark', need: true, text: '照明を落とすと、歩く速さが目に見えて落ちた。' },
       special: { id: 'lullaby', name: '子守唄', text: '興奮−3', cost: '施設被害+1' },
@@ -123,7 +129,8 @@
     {
       id: '異種No.079', name: '恋する乙女', level: 'yellow', ranks: [1, 2],
       protocol: ['mirror', 'isolate', 'feed'], banned: ['incense'],
-      desc: '概要：フランス人形の外見。男性を見ると強く活性化する。<br>特記：鏡に映った自分の姿を見ている間は、男性への関心が薄れる。見とれている間に区画を閉じた回のみ、職員に負傷がなかった。閉じ込めた後、菓子を差し入れると静かになる。<br>固有：男性職員が配属されていると、手順を実行するたびに興奮する。',
+      desc: '概要：フランス人形の外見。男性を見ると強く活性化する。<br>固有：男性職員が配属されていると、手順を実行するたびに興奮する。',
+      facts: {'mirror': '鏡に映った自分の姿を見ている間は、男性への関心が薄れる。', 'isolate': '区画を閉じた回は、職員に負傷がなかった。', 'feed': '菓子を差し入れると静かになる。'},
       bannedWhy: '焚香は使用不可。香の匂いを、来客の合図と受け取る。',
       obs: { card: 'mirror', need: true, text: '手鏡を差し入れると、扉の前から離れた。' },
       special: { id: 'dress', name: '人形を着替えさせる', text: '手順の1枚の位置が確定', cost: '興奮+2' },
@@ -132,7 +139,8 @@
     {
       id: '異種No.093', name: '三秒遅れの影', level: 'yellow', ranks: [1, 2],
       protocol: ['sound', 'mirror', 'isolate'], banned: ['sedate'],
-      desc: '概要：人型実体。影だけが本体の動きより三秒遅れてついてくる。<br>特記：一定のリズムの音で影の遅れが縮む。影は鏡に映すとその場に留まる。遅れたままの影を鏡に映した回では、影は本体と別の場所に留まった。留まった影ごと区画を閉じた回のみ、収容が記録されている。',
+      desc: '概要：人型実体。影だけが本体の動きより三秒遅れてついてくる。',
+      facts: {'sound': '一定のリズムの音で、影の遅れが縮む。', 'mirror': '影は鏡に映すと、その場に留まる。', 'isolate': '影ごと区画を閉じた回のみ、収容が記録されている。'},
       bannedWhy: '鎮静は使用不可。本体が眠ると、影だけが起きて歩き回る。',
       obs: { card: 'sound', need: true, text: 'メトロノームを鳴らすと、影の遅れが一秒まで縮んだ。' },
       special: { id: 'step', name: '影を踏む', text: '手順の1枚の位置が確定', cost: '次に収容する個体の初期興奮+1', needNext: true },
@@ -140,7 +148,8 @@
     {
       id: '異種No.115', name: '溺れた合唱団', level: 'yellow', ranks: [2],
       protocol: ['cold', 'dark', 'sound', 'sedate'], banned: ['feed'],
-      desc: '概要：複数の声で歌う実体。歌を聞いた職員は、無意識に水場へ向かう。<br>特記：冷水をかけると声が小さくなる。暗所では歌う声が一つずつ減る。逆再生の歌で相殺できるが、声が大きく数の多いうちは相殺しきれない。歌が止んだ後にのみ眠る。',
+      desc: '概要：複数の声で歌う実体。歌を聞いた職員は、無意識に水場へ向かう。',
+      facts: {'cold': '冷水をかけると声が小さくなる。', 'dark': '暗所では、歌う声が一つずつ減る。', 'sound': '逆再生の歌で、歌を相殺できる。', 'sedate': '歌が止めば、鎮静剤で眠る。'},
       bannedWhy: '給餌は使用不可。喉が潤い、声量が増す。',
       obs: { card: 'dark', need: true, text: '照明を落とすと、合唱の声が一つ減った。' },
       special: { id: 'sing', name: '一緒に歌う', text: '興奮−3', cost: '応急鎮静の残り−1' },
@@ -148,14 +157,15 @@
     {
       id: '異種No.103', name: '消えない影', level: 'red', ranks: [2],
       protocol: ['dark', 'incense', 'cold', 'sedate'], banned: ['mirror'],
-      desc: '概要：床に落ちた影だけの実体。光を当てるほど濃くなる。<br>特記：照明を落とすと輪郭が薄れる。薄れた影は、煙の流れに沿って形を崩す。崩れた影は冷気で床に固まり、固まった後にのみ鎮静剤が染み込む。<br>固有：収容に失敗するたび、損傷が大きくなっていく。',
+      desc: '概要：床に落ちた影だけの実体。光を当てるほど濃くなる。<br>固有：収容に失敗するたび、損傷が大きくなっていく。',
+      facts: {'dark': '照明を落とすと、輪郭が薄れる。', 'incense': '煙の流れに沿って、影が形を崩す。', 'cold': '冷気を当てると、影が床に固まる。', 'sedate': '鎮静剤が染み込めば、影は動かなくなる。'},
       bannedWhy: '鏡面は使用不可。鏡に映った影が、もう一つの実体として数えられた。',
       obs: { card: 'dark', need: true, text: '照明を一段落とすごとに、影の濃さが一段下がった。' },
       special: { id: 'cutlight', name: '照明を絶つ', text: '興奮を0にする', cost: '次に収容する個体の初期興奮+2', needNext: true },
       trait: 'escalate',
     },
     {
-      id: '異種No.008', name: '殿様ガエル', level: 'green', ranks: [0],
+      id: '異種No.008', ordered: true, name: '殿様ガエル', level: 'green', ranks: [0],
       protocol: ['feed', 'isolate', 'sedate'], banned: ['mirror'],
       desc: '概要：人の言葉を話す、体長10センチほどのトノサマガエル。頭にちょんまげを結っている。職員に偉そうに命令し、背くと「打首」と連呼する。話す以外は、ただのカエルである。<br>特記：まず献上品（餌）を差し出すと機嫌が直る。機嫌のよいうちに隔壁で囲った区画へ「御殿でございます」と案内すると、自ら入る。御殿に入った後に鎮静剤を勧めると「苦しゅうない」と言って眠る。順序を違えると「無礼者」と叫ぶが、それ以上の被害は確認されていない。<br>固有：興奮しても施設に被害は出ない（使用禁止カードを除く）。',
       bannedWhy: '鏡面は使用不可。自分のちょんまげを見て激怒し、半日「打首」と叫び続けた。担当職員1名が異動を申し出た。',
@@ -166,7 +176,9 @@
     {
       id: '異種No.056', name: 'おしゃべりドクロ', level: 'green', ranks: [0],
       protocol: ['sound', 'dark', 'isolate'], banned: ['sedate'],
-      desc: '概要：台に安置された頭蓋骨。常に関西弁で独り言を言い、人の気配がすると3倍の速さで話しかけてくる。<br>特記：話の3回に1回は嘘である（観察の1〜2回目のどちらかに、必ず嘘が1件混じる）。音を流すと聞き入って口数が減る。黙った後に照明を落とすと、眼窩の奥の光が消える。光が消えてから区画を閉じた回のみ、翌朝まで静かだった。<br>固有：この個体の観察記録には、新人の担当でも嘘が混じる。',
+      desc: '概要：台に安置された頭蓋骨。常に関西弁で独り言を言い、人の気配がすると3倍の速さで話しかけてくる。<br>固有：この個体の観察記録には、新人の担当でも嘘が混じる。',
+      facts: {'sound': '音を流すと、聞き入って口数が減る。', 'dark': '照明を落とすと、眼窩の奥の光が消える。', 'isolate': '区画を閉じた回は、翌朝まで静かだった。'},
+      lore: ['話の3回に1回は嘘である（観察の1〜2回目のどちらかに、必ず嘘が1件混じる）。'],
       bannedWhy: '鎮静は使用不可。骨に薬は効かず、注射の痛みについて6時間喋り続けた。',
       obs: { card: 'sound', need: true, text: 'ラジオを流すと、「ええ曲やな」と言ったきり黙った。' },
       special: { id: 'nod', name: '相槌を打つ', text: '手がかり1件（観察回数を使わない）', cost: '興奮+2' },
@@ -175,7 +187,9 @@
     {
       id: '異種No.024', name: '幸せの青い鳥', level: 'green', ranks: [0, 1],
       protocol: ['dark', 'isolate', 'sedate'], banned: ['mirror'],
-      desc: '概要：青い羽のカラス。収容室内の木に巣を作り、常駐している。餌を与えると、宝石や装飾品と交換してくれる。<br>特記：暗くなると巣に戻る。巣に戻った後に区画を閉じれば、外へ出ようとしない。閉じ込めた後に鎮静剤を与えると眠る。宝石を持ち続けた職員は、この鳥を外に放ちたい衝動に駆られる。見つけても、幸せにはならない。<br>監視映像では、巣の中の羽が青ではない色に見えることがある。',
+      desc: '概要：青い羽のカラス。収容室内の木に巣を作り、常駐している。餌を与えると、宝石や装飾品と交換してくれる。<br>監視映像では、巣の中の羽が青ではない色に見えることがある。',
+      facts: {'dark': '暗くなると巣に戻る。', 'isolate': '区画を閉じれば、外へ出ようとしない。', 'sedate': '鎮静剤を与えると眠る。'},
+      lore: ['宝石を持ち続けた職員は、この鳥を外に放ちたい衝動に駆られる。見つけても、幸せにはならない。'],
       bannedWhy: '鏡面は使用不可。鏡の中の自分を仲間と思い、群れを呼ぶ。',
       obs: { card: 'dark', need: true, text: '照明を落とすと、鳥は巣に戻って動かなくなった。' },
       special: { id: 'trade', name: '餌と宝石を交換する', text: '観察回数+2 か 被害−1', cost: '収容後に「放つ」の誘惑が残る（押すと被害+3）' },
@@ -187,7 +201,9 @@
     {
       id: '異種No.012', name: '今なお動く古時計', level: 'yellow', ranks: [1, 2],
       protocol: ['cold', 'dark', 'isolate'], banned: ['sound'],
-      desc: '概要：老いた男性の実体。揺り椅子に腰かけて眠り続け、揺れは正確に1秒間隔。<br>特記：時計が12時を指すと活性化し、「ボーン」と12回発する。聞いた職員は時間の感覚を失う。冷やすと揺れの間隔が伸びる。対象は明るさで時刻を判断しており、揺れが伸びた後に照明を落とすと、時刻を見失って眠りが深まる。時刻を見失っている間に区画を閉じた回のみ、12時の鐘が鳴らなかった。',
+      desc: '概要：老いた男性の実体。揺り椅子に腰かけて眠り続け、揺れは正確に1秒間隔。',
+      facts: {'cold': '冷やすと、揺れの間隔が伸びる。', 'dark': '対象は明るさで時刻を判断している。照明を落とすと、時刻を見失う。', 'isolate': '区画を閉じた回は、12時の鐘が鳴らなかった。'},
+      lore: ['時計が12時を指すと活性化し、「ボーン」と12回発する。聞いた職員は時間の感覚を失う。'],
       bannedWhy: '音響は使用不可。外部のリズムに揺れが同調し、鐘が13回鳴った。13回目を聞いた職員の勤務記録は、その日付で止まっている。',
       obs: { card: 'cold', need: true, text: '区画を冷やすと、揺れの間隔が1秒から3秒に伸びた。' },
       special: { id: 'rewind', name: '針を戻す', text: '興奮−3', cost: '次の観察記録が判読不能になる' },
@@ -195,7 +211,8 @@
     {
       id: '異種No.120', name: 'タウロスミノ', level: 'yellow', ranks: [2],
       protocol: ['feed', 'incense', 'sedate', 'isolate'], banned: ['mirror'],
-      desc: '概要：上半身が人間の男性、下半身がホルスタインの実体。常に泣いている。意思疎通は可能だが情緒が不安定で、赤いものを見ると暴れる。<br>特記：空腹のうちは泣き止まない。食べ終えた後に香を焚くと、泣き声が落ち着く。落ち着いた後でなければ、鎮静剤を受け入れない。眠った後に区画を閉じた回のみ、隔壁に蹄の痕が残らなかった。<br>固有：収容室の赤い警告ランプのため、搬入時から興奮している（初期興奮2）。',
+      desc: '概要：上半身が人間の男性、下半身がホルスタインの実体。常に泣いている。意思疎通は可能だが情緒が不安定で、赤いものを見ると暴れる。<br>固有：収容室の赤い警告ランプのため、搬入時から興奮している（初期興奮2）。',
+      facts: {'feed': '空腹のうちは泣き止まない。', 'incense': '香を焚くと、泣き声が落ち着く。', 'sedate': '鎮静剤を受け入れることがある。', 'isolate': '区画を閉じた回は、隔壁に蹄の痕が残らなかった。'},
       bannedWhy: '鏡面は使用不可。自分の姿を見て泣き崩れ、そのまま4日間泣き続けた。',
       obs: { card: 'incense', need: true, text: '香を焚くと、しゃくり上げる間隔が長くなった。' },
       special: { id: 'listen', name: '話を聞く', text: '興奮−3', cost: '観察回数−1' },
@@ -421,8 +438,8 @@
 
   const needClue = (c) => ({ kind: 'need', card: c, text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
   const noneedClue = (c) => ({ kind: 'noneed', card: c, text: pick(NONEED_TEXT[c]) + `（→ ${cn(c)}は不要）` });
-  const posClue = (c, i, len) => ({ kind: 'pos', text: `手順の${posName(i, len)}は「${cn(c)}」らしい。` });
-  const orderClue = (a, b) => ({ kind: 'order', text: `「${cn(a)}」は「${cn(b)}」より先に行うべきだ。` });
+  const posClue = (c, i, len) => ({ kind: 'pos', card: c, i, text: `手順の${posName(i, len)}は「${cn(c)}」らしい。` });
+  const orderClue = (a, b) => ({ kind: 'order', a, b, text: `「${cn(a)}」は「${cn(b)}」より先に行うべきだ。` });
 
   // 誤情報：本当の手順と食い違う手がかり。見た目は本物と同じ
   function makeLie(protocol, kind, hand) {
@@ -456,6 +473,43 @@
     return [...weak.slice(0, 4), ...shuffle([...weak.slice(4), ...strong])];
   }
 
+  // ===== 観察の手がかり（記録で候補、観察で順序） =====
+  // 収容記録の特記で必要なカードが分かるので、観察は主に順序を担当する。
+  // 手がかりは「それまでの情報で絞れていない候補を、さらに絞るもの」だけを順に並べる（重複なし）。
+  function arrangements(cards, n) {
+    const out = [];
+    const rec = (a) => { if (a.length === n) { out.push(a); return; } for (const c of cards) if (!a.includes(c)) rec([...a, c]); };
+    rec([]);
+    return out;
+  }
+  function clueHolds(p, c) {
+    if (c.kind === 'need') return p.includes(c.card);
+    if (c.kind === 'noneed') return !p.includes(c.card);
+    if (c.kind === 'pos') return p[c.i] === c.card;
+    if (c.kind === 'order') return p.indexOf(c.a) < p.indexOf(c.b);
+    return true;
+  }
+  function makeOrderPool(protocol, hand, vague) {
+    const len = protocol.length;
+    const known = protocol.filter((c) => c !== vague);
+    let cands = arrangements(vague ? hand : protocol, len).filter((p) => known.every((c) => p.includes(c)));
+    const weak = [];
+    if (vague) {
+      weak.push(needClue(vague));
+      hand.filter((c) => !protocol.includes(c)).forEach((c) => weak.push(noneedClue(c)));
+    }
+    for (let i = 0; i < len; i++) for (let j = i + 1; j < len; j++) weak.push(orderClue(protocol[i], protocol[j]));
+    const strong = protocol.map((c, i) => posClue(c, i, len));
+    const pool = [];
+    for (const c of [...shuffle(weak), ...shuffle(strong)]) {
+      if (cands.length <= 1) break;
+      const next = cands.filter((p) => clueHolds(p, c));
+      if (next.length < cands.length) { pool.push(c); cands = next; }
+    }
+    return pool;
+  }
+  const VAGUE_NOTE = '（この行は黒く塗り潰されている。何らかの処置で対象が静まった、とだけ読める）';
+
   function newRun(rankIndex) {
     const rank = Math.max(0, Math.min(RANKS.length - 1, rankIndex | 0));
     const R = RANKS[rank];
@@ -475,21 +529,24 @@
       const plainHand = base.filter((c) => c !== extra);
       // 使用禁止カードも手札に入る（罠）。手がかりの対象にはしない
       const hand = CARD_IDS.filter((c) => base.includes(c) || m.banned.includes(c));
-      const record = makeRecordHint(protocol, R.record, !!m.latent);
-      const signs = makeSigns(protocol, plainHand, record.card);
-      // 所見で扱うカードの「必要／不要」は、検証の手がかりとして出す
-      const pool = makeCluePool(protocol, plainHand)
-        .filter((p) => !((p.kind === 'need' || p.kind === 'noneed') && signs.some((sg) => sg.card === p.card)));
-      pool.push(pool.shift()); // 所見の検証で「必要／不要」は出るので、先頭の弱い手がかりは後ろへ回す
-      // 検証：観察するたびに、通常の手がかりに加えて所見を1つずつ検証する（必ず本物）
+      // 記録の特記：必要なカードは分かるが、順番は書かれていない（文の並びも毎回入れ替わる）。
+      // 上級では1枚ぶんが塗り潰されている。新人のチュートリアル枠（ordered）は順番まで読める。
+      const tutorial = !!m.ordered;
+      const vague = !tutorial && rank >= 2 ? pick(protocol) : null;
+      const notes = tutorial ? null : shuffle([
+        ...protocol.map((c) => (c === vague ? { text: VAGUE_NOTE } : { card: c, text: m.facts[c] })),
+        ...(m.lore || []).map((t) => ({ text: t })),
+      ]);
+      // 行動所見：塗り潰された1枚を探すためだけに使う（上級のみ）
+      const signs = vague ? makeSigns([vague], plainHand.filter((c) => c === vague || !protocol.includes(c)), null) : [];
       const verifyQueue = signs.map(verifyClue);
-      // 予兆：観察1〜4回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
-      if (extra) pool.splice(rand(3), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
-      // この個体ならではの観察記録（必ず本物）を観察1〜3回目のどこかに入れる
-      if (m.obs) pool.splice(rand(3), 0, { text: `${m.obs.text}（→ ${cn(m.obs.card)}${m.obs.need ? 'が必要' : 'は使うべきでない'}）` });
-      // 誤情報：観察の1〜2回目のどちらかに必ず1件ずつ混ぜる（観察を減らしても避けられない）
-      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, Math.max(R.lies, m.lies || 0));
-      for (const k of kinds) pool.splice(rand(2), 0, makeLie(protocol, k, plainHand));
+      const pool = tutorial ? [] : makeOrderPool(protocol, plainHand, vague)
+        .filter((p) => !((p.kind === 'need' || p.kind === 'noneed') && signs.some((sg) => sg.card === p.card)));
+      // 予兆：観察1〜3回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
+      if (extra) pool.splice(rand(Math.min(3, pool.length + 1)), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
+      // 誤情報：観察の1〜2回目のどちらかに必ず1件ずつ混ぜる（順序についての嘘）
+      const kinds = shuffle(['pos', 'order']).slice(0, Math.max(R.lies, m.lies || 0));
+      for (const k of kinds) pool.splice(rand(Math.min(2, pool.length + 1)), 0, makeLie(protocol, k, plainHand));
       return {
         id: m.id,
         level: m.level,
@@ -502,13 +559,14 @@
         observed: 0,
         agitation: m.initAgitation || 0,
         attempts: 0,
-        record,
+        record: null,
+        notes,
         extra,
         latent: !!extra,
       };
     });
     return {
-      version: 12,
+      version: 13,
       stages: [],
       rank,
       monsters,
@@ -1003,7 +1061,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 12 && s.status === 'playing' ? s : null;
+      return s && s.version === 13 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -1074,8 +1132,8 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}<br>補遺：${m.record ? m.record.text : ''}
-      ${(m.signs || []).length ? '<div class="signs">行動所見（2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
+      <div class="mdesc">${m.notes ? def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span>' : ''}
+      ${(m.signs || []).length ? '<div class="signs">行動所見（塗り潰された処置の手がかり。2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
       使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">${def.trait === 'nodamage' ? 'この個体は興奮しても、順番を誤っても施設に被害は出ない（使用禁止カードを除く）' : `興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}`}</div>
