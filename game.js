@@ -29,15 +29,16 @@
   //   chain   : 怪物同士が影響し合うか（騒ぎが待機中の怪物に伝わる）
   //   suppress: 緊急鎮圧（興奮を0にする）を1回の業務で何回使えるか
   //   dummies : 手札に入る「正解の手順に使わないカード」の枚数
+  //   record  : 収容記録に隠れたヒントの遠回しさ（0=はっきり、1=遠回し、2=かなり遠回し）
   //   level   : 担当する怪物の異種レベル（管理部長・施設長でレッドを追加予定）
   const RANKS = [
-    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, level: 'green', dummies: 1,
+    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, level: 'green', dummies: 1, record: 0,
       intro: '担当は異種レベル・グリーン。手順は3枚、手がかりはすべて本物。失敗しても被害は小さい。',
       unlock: '' },
-    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, level: 'yellow', dummies: 2,
+    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, level: 'yellow', dummies: 2, record: 1,
       intro: '担当は異種レベル・イエロー。手順が4枚の個体が混ざり、記録に誤情報が1件ずつ紛れ込む。',
       unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
-    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, level: 'yellow', dummies: 3,
+    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, level: 'yellow', dummies: 3, record: 2,
       intro: '担当は異種レベル・イエロー。手順はすべて4枚。騒ぎは隣接区画の待機中の個体にも伝わる。',
       unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
   ];
@@ -96,6 +97,19 @@
     incense: ['嗅覚器官は確認されていない。', '香を焚いても行動に変化なし。'],
   };
 
+  // 収容記録の「補遺」に隠すヒント用の言い回し（正解のカード1枚とその順番）
+  //   act : 行為（〜を行う）  past: 〜して  sense: その場にいた者の体感（カード名を出さない）
+  const RECORD_TEXT = {
+    sedate:  { act: '鎮静剤の投与', past: '鎮静剤を投与して', sense: '注射器が空になる音がした' },
+    isolate: { act: '隔壁の閉鎖',   past: '隔壁を閉じて',     sense: '背後で重い扉が閉まった' },
+    feed:    { act: '給餌',         past: '餌を差し入れて',   sense: '生肉の匂いがした' },
+    dark:    { act: '照明の消灯',   past: '照明を落として',   sense: '部屋が真っ暗になった' },
+    sound:   { act: '低周波音の放射', past: '低周波音を流して', sense: '耳の奥で低い唸りが鳴った' },
+    cold:    { act: '区画の冷却',   past: '区画を冷却して',   sense: '吐く息が白くなった' },
+    mirror:  { act: '鏡板の設置',   past: '鏡板を立てて',     sense: '自分の顔がいくつも並んで見えた' },
+    incense: { act: '焚香',         past: '香を焚いて',       sense: '甘い煙が立ちこめた' },
+  };
+
   // ===== ユーティリティ =====
   const rand = (n) => Math.floor(Math.random() * n);
   const pick = (arr) => arr[rand(arr.length)];
@@ -114,6 +128,30 @@
   function makeProtocol(key, len, allowed) {
     const others = shuffle(allowed.filter((c) => c !== key)).slice(0, len - 1);
     return shuffle([key, ...others]);
+  }
+
+  // 収容記録の補遺：その回の正解からカード1枚と順番を選び、必ず本物のヒントとして書く
+  function makeRecordHint(protocol, style) {
+    const i = rand(protocol.length);
+    const c = protocol[i];
+    const len = protocol.length;
+    const T = RECORD_TEXT[c];
+    let text;
+    if (style <= 0) {
+      text = `過去の収容記録では、手順の${posName(i, len)}に${T.act}を行った回のみ成功している。`;
+    } else {
+      // 遠回しな言い回しでは、順番は「前半か後半か」までしか分からない
+      const early = i < len / 2;
+      if (style === 1) {
+        text = early ? `収容初期に${T.past}から接触した職員のみ、無事であった。`
+          : `${T.past}から退出した職員のみ、無傷で戻っている。いずれも作業の終盤であった。`;
+      } else {
+        text = early ? `生還者の証言は「${T.sense}のは、まだ始まって間もない頃だった」で一致している。`
+          : `生還者の証言は「${T.sense}のは、もう終わりに近い頃だった」で一致している。`;
+      }
+      return { card: c, half: early ? 0 : 1, text };
+    }
+    return { card: c, pos: i, text };
   }
 
   // 手札：正解の手順に必要なカード＋ダミー。必ず正解を作れる（詰まない）
@@ -182,10 +220,11 @@
         observed: 0,
         agitation: 0,
         attempts: 0,
+        record: makeRecordHint(protocol, R.record),
       };
     });
     return {
-      version: 4,
+      version: 5,
       rank,
       monsters,
       observesLeft: R.observes,
@@ -344,7 +383,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 4 && s.status === 'playing' ? s : null;
+      return s && s.version === 5 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -410,7 +449,7 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${def.desc}<br>使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
+      <div class="mdesc">${def.desc}<br>補遺：${m.record ? m.record.text : ''}<br>使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       ${R.suppress ? `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧（残り${state.suppressLeft}回）</button>` : ''}
