@@ -65,6 +65,7 @@
   //   special : 手順の枠の外で使える特別対応（1体につき1回。必ず代償か条件つき）
   //   trait   : 固有の性質（count / wet / love / escalate / nodamage）
   //   latent  : 潜在異常（作業中に本来の異常性が露呈し、異種レベルが上がる）
+  //   variants: 型（手順・禁忌・特記の別の組み合わせ）。毎回、元の型か variants のどれかを引く
   //   addenda : 補遺。この個体の収容に成功するたび1行ずつ開示される（3行目で落ち）
   //   lies    : 階級に関係なく混じる誤情報の数（嘘をつく個体）  initAgitation: 搬入時の興奮
   const MONSTERS = [
@@ -94,6 +95,11 @@
       facts: {'incense': '煙の多い環境では咳嗽が停止する。', 'cold': '冷却により体内の熱源の温度が低下する。冷却の時機を誤った回では、熱源の活動が急激に増大した。', 'sedate': '鎮静剤の投与により、睡眠状態へ移行した記録がある。'},
       bannedWhy: '遮光は使用不可。暗所では体内の燃焼が増大する。',
       obs: { card: 'incense', need: true, text: '焚香を焚くと、灰の量が目に見えて減った。' },
+      variants: [{
+        protocol: ['cold', 'feed', 'sedate'], banned: ['incense'],
+        facts: { cold: '冷却により、体内の熱源の温度が低下する。', feed: '木片を燃料として与えると、灰の吐出が止まる。', sedate: '鎮静剤の投与により、睡眠状態へ移行した記録がある。' },
+        bannedWhy: '焚香は使用不可。本記録の時点では、煙を吸入すると体内の燃焼が増大する。前版の記述とは異なる。',
+      }],
       special: { id: 'sweep', name: '灰を掃く', text: '興奮−2', cost: '手がかり1つが灰で判読不能になる' },
     },
     {
@@ -103,6 +109,11 @@
       facts: {'mirror': '鏡面上にのみ、対象の像が記録される。', 'isolate': '区画を閉鎖すると、音声の到達範囲が縮小する。', 'dark': '照明を落とすと、気配の計測値が低下する。'},
       bannedWhy: '音響は使用不可。拡声を行った回では、全収容室の扉から同一の音声が記録された。',
       obs: { card: 'sound', need: false, text: '録音を再生したら、声が一つ増えた。' },
+      variants: [{
+        protocol: ['sound', 'dark', 'mirror'], banned: ['isolate'],
+        facts: { sound: '別の氏名を館内放送すると、呼びかけが途切れる。', dark: '照明を落とすと、気配の計測値が低下する。', mirror: '鏡面上にのみ、対象の像が記録される。' },
+        bannedWhy: '隔離は使用不可。本記録の時点では、閉鎖すると隔壁の内側から職員の声で開扉を求め続ける。',
+      }],
       special: { id: 'callback', name: '名前を呼び返す', text: '手順の1枚の位置が確定', cost: '興奮+2' },
     },
     {
@@ -112,6 +123,11 @@
       facts: {'feed': '給餌後は蔓を引き戻す。', 'dark': '暗所では蔓の伸長が停止する。', 'cold': '冷気により休眠状態へ移行する。'},
       bannedWhy: '焚香は使用不可。煙を吸入すると開花し、胞子を散布する。',
       obs: { card: 'dark', need: true, text: '照明を当てると、蔓の伸びる速度が上がった。' },
+      variants: [{
+        protocol: ['isolate', 'cold', 'feed'], banned: ['dark'],
+        facts: { isolate: '区画を閉鎖すると、蔓が隔壁の外へ伸びなくなる。', cold: '冷気により休眠状態へ移行する。', feed: '肥料を与えると、蔓の動きが止まる。' },
+        bannedWhy: '遮光は使用不可。本記録の株は暗所で根を伸ばし、床下の配管に侵入した。',
+      }],
       special: { id: 'prune', name: '蔓を剪定する', text: '観察回数+1', cost: '次の実行で興奮+1' },
     },
     {
@@ -531,7 +547,10 @@
     // 新人の導入：最初の個体に殿様ガエルが出やすい（物騒な台詞で焦らせる）
     const frogDef = drawn.find((m) => m.trait === 'nodamage');
     if (rank === 0 && frogDef && Math.random() < FROG_FIRST_RATE) drawn = [frogDef, ...drawn.filter((m) => m !== frogDef)];
-    const monsters = drawn.slice(0, 3).map((m) => {
+    const monsters = drawn.slice(0, 3).map((d) => {
+      // 型：一部の個体は手順・禁忌・特記の組み合わせが複数あり、毎回どれかを引く（収容回数は個体で共通）
+      const variant = d.variants ? rand(d.variants.length + 1) : 0;
+      const m = variant ? Object.assign({}, d, d.variants[variant - 1]) : d;
       const allowed = CARD_IDS.filter((c) => !m.banned.includes(c));
       const protocol = m.protocol.slice();
       // 潜在異常をもつ異種：露呈したときに足される1枚（手札には最初から入れる）
@@ -573,12 +592,15 @@
         attempts: 0,
         record: null,
         notes,
+        variant,
+        banned: m.banned.slice(),
+        bannedWhy: m.bannedWhy,
         extra,
         latent: !!extra,
       };
     });
-    return {
-      version: 13,
+    const run = {
+      version: 14,
       stages: [],
       rank,
       monsters,
@@ -597,6 +619,8 @@
       ],
       status: 'playing',
     };
+    arrive(run);
+    return run;
   }
 
   // ===== ゲームロジック（画面から独立） =====
@@ -685,7 +709,7 @@
     addLog(state, `■ 区画状態更新（被害${st.at}）：${st.title}。${st.text}`, 'bad');
     if (st.at === 3) {
       // 不要カードの判明：手札にあるが手順に使わないカードを1枚、使えないように示す（使用禁止カードは除く）
-      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo && c !== m.extra && !monsterDef(m.id).banned.includes(c));
+      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo && c !== m.extra && !m.banned.includes(c));
       if (cand.length) {
         m.taboo = pick(cand);
         stageNote(m, `区画状態（被害3）：対象は「${cn(m.taboo)}」を受け付けない。不要として手札から外す。`);
@@ -774,7 +798,7 @@
   }
 
   const isDeep = (state, m) => rankOf(state).verify && m.observed + 1 >= DEEP_OBSERVE;
-  function observeCost(state, m) { return isDeep(state, m) ? DEEP_AGITATION : 1; }
+  function observeCost(state, m) { return (isDeep(state, m) ? DEEP_AGITATION : 1) + (m.observeExtra || 0); }
 
   function observe(state) {
     const m = current(state);
@@ -980,6 +1004,27 @@
     return true;
   }
 
+  // ===== 突発イベント：搬入ごとに確率で0〜1個。効果はその個体の間だけ（禁忌や正解は変えない） =====
+  const EVENT_RATE = 0.35;
+  const EVENTS = [
+    { id: 'blackout', title: '停電', text: '照明系統が一時停止した。復旧までの間、対象が騒いだ。（興奮+2）', apply: (s, m) => { m.agitation = Math.min(MAX_AGITATION - 1, m.agitation + 2); } },
+    { id: 'injury', title: '職員の負傷', text: '搬入作業中に記録係が負傷した。観察に回せる人員が減った。（観察回数−1）', apply: (s) => { s.observesLeft = Math.max(0, s.observesLeft - 1); } },
+    { id: 'noise', title: '隣室の騒ぎ', text: '隣接区画から衝突音が続いている。対象が音のする壁を見ている。（興奮+1）', apply: (s, m) => { m.agitation = Math.min(MAX_AGITATION - 1, m.agitation + 1); } },
+    { id: 'files', title: '資料の発見', text: '搬入記録の束から、前任者の未提出の観察記録が見つかった。（観察回数+1）', apply: (s) => { s.observesLeft++; } },
+    { id: 'camera', title: '監視記録の回収', text: '故障していた監視カメラの記録が回収された。観察記録に1件追加。', apply: (s, m) => { drawClue(s, m, false); } },
+    { id: 'vent', title: '換気設備の故障', text: '収容室の換気が止まっている。この個体の観察は、対象をより刺激する。（観察ごとの興奮+1）', apply: (s, m) => { m.observeExtra = 1; } },
+  ];
+  function arrive(state) {
+    const m = current(state);
+    if (m.event !== undefined) return;
+    m.event = null;
+    if (Math.random() >= EVENT_RATE) return;
+    const ev = pick(EVENTS.filter((e) => e.id !== 'camera' || m.cluePool.length));
+    m.event = { title: ev.title, text: ev.text };
+    ev.apply(state, m);
+    addLog(state, `■ 区画状態（突発）：${ev.title}。${ev.text}`, ev.id === 'files' || ev.id === 'camera' ? 'ok' : 'meh');
+  }
+
   // 手順を実行。結果の配列を返す（'ok' / 'reverse' / 'none'）
   function execute(state) {
     const m = current(state);
@@ -987,6 +1032,7 @@
     const def = monsterDef(m.id);
     m.attempts++;
     m.observeStreak = 0;
+    const damageBefore = state.damage;
     addLog(state, `── 手順実行 #${m.attempts}：${state.slots.map(cn).join(' → ')}`, 'sys');
     if (m.nextExecAgitation) {
       addLog(state, `特別対応の代償：対象が実行前から気が立っている。（興奮+${m.nextExecAgitation}）`, 'meh');
@@ -1014,7 +1060,7 @@
           revealLatent(state, m);
           revealed = true;
         }
-      } else if (monsterDef(m.id).banned.includes(c)) {
+      } else if (m.banned.includes(c)) {
         // 使用禁止カード：手札に紛れているが、使うと対象を激しく刺激する罠
         results.push('banned');
         const dmg = levelOf(state).reverseDamage + 1;
@@ -1035,6 +1081,11 @@
       }
     });
     const failed = results.some((r) => r !== 'ok');
+    // 完全に成功しなかった実行は、必ず区画を消耗させる（同じ並びで無限に試せないように）
+    if (failed && state.status === 'playing' && def.trait !== 'nodamage' && state.damage <= damageBefore) {
+      addLog(state, '手順は完了しなかった。作業のたびに隔壁と機材が消耗していく。（被害+1）', 'bad');
+      addDamage(state, 1);
+    }
     // 固有「消えない影」：失敗するたび、損傷が大きくなる
     if (failed && def.trait === 'escalate' && state.status === 'playing') {
       m.fails = (m.fails || 0) + 1;
@@ -1069,6 +1120,7 @@
         state.index++;
         const next = monsterDef(current(state).id);
         addLog(state, `次の対象 ${next.id}「${next.name}」を搬入。前任者の記録は一部が黒く塗り潰されている。`, 'sys');
+        arrive(state);
       }
     }
     return results;
@@ -1081,7 +1133,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 13 && s.status === 'playing' ? s : null;
+      return s && s.version === 14 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -1167,10 +1219,10 @@
     $('monster-panel').innerHTML = `
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
-      <div class="mname">${def.name}</div>
+      <div class="mname">${def.name}${def.variants ? `<span class="muted" style="font-size:.6em">　記録 第${m.variant + 1}版</span>` : ''}</div>
       <div class="mdesc">${m.notes ? def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span><br>' : ''}${addendaOf(def).length ? `<div class="addenda">補遺（収容${containedCount(def.id)}回）${addendaOf(def).map((t, k) => `<div>${k + 1}. ${t}</div>`).join('')}</div>` : ''}
       ${(m.signs || []).length ? '<div class="signs">行動所見（塗り潰された処置の手がかり。2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
-      使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
+      使用禁止：<b>${m.banned.map(cn).join('・')}</b>　${m.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       <div class="buttons">
@@ -1219,8 +1271,9 @@
     $('staff').innerHTML = '<h3>配属職員（第' + (state.term || 1) + '期）</h3>' + (state.staff || []).map((p) =>
       `<span class="staff st-${p.status}">${p.name}<small>${p.role}・${p.sex === 'f' ? '女' : '男'}・${p.status}</small></span>`).join('');
     const stages = STAGES.filter((st) => (state.stages || []).includes(st.at));
-    $('sector').classList.toggle('hidden', !stages.length);
-    $('sector').innerHTML = '<h3>区画状態</h3><ul>' + stages.map((st) => `<li><b>被害${st.at}：${st.title}</b>　${st.text}</li>`).join('') + '</ul>';
+    const ev = m.event ? [`<li><b>突発：${m.event.title}</b>　${m.event.text}（この対象の間のみ）</li>`] : [];
+    $('sector').classList.toggle('hidden', !stages.length && !ev.length);
+    $('sector').innerHTML = '<h3>区画状態</h3><ul>' + ev.join('') + stages.map((st) => `<li><b>被害${st.at}：${st.title}</b>　${st.text}</li>`).join('') + '</ul>';
     $('btn-execute').disabled = state.slots.length !== m.protocol.length;
 
     $('log').innerHTML = state.log.map((l) => `<div class="${l.cls}">${l.text}</div>`).join('');
