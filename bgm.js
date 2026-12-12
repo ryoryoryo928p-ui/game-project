@@ -12,10 +12,10 @@
     try {
       const s = JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {};
       return {
-        volume: typeof s.volume === 'number' ? Math.max(0, Math.min(1, s.volume)) : 0.5,
+        volume: typeof s.volume === 'number' ? Math.max(0, Math.min(1, s.volume)) : 0.8,
         muted: !!s.muted,
       };
-    } catch (e) { return { volume: 0.5, muted: false }; }
+    } catch (e) { return { volume: 0.8, muted: false }; }
   }
   function saveSettings() {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* 保存できない環境は無視 */ }
@@ -75,9 +75,12 @@
     const droneFilter = ctx.createBiquadFilter();
     droneFilter.type = 'lowpass'; droneFilter.frequency.value = 220;
     droneFilter.connect(base);
-    osc('sine', 55, 0.16, droneFilter);
-    osc('sine', 82.41, 0.07, droneFilter);
-    osc('triangle', 110, 0.025, droneFilter);
+    osc('sine', 55, 0.22, droneFilter);
+    osc('sine', 82.41, 0.12, droneFilter);
+    osc('triangle', 110, 0.08, droneFilter);
+    // iPhoneスピーカーでも聞こえる中域の倍音
+    osc('triangle', 220, 0.04, droneFilter);
+    osc('sine', 330, 0.015, droneFilter);
     const droneLfo = ctx.createOscillator();
     droneLfo.frequency.value = 0.07;
     const droneLfoGain = ctx.createGain();
@@ -90,11 +93,11 @@
     roomNoise.buffer = noiseBuffer(4);
     roomNoise.loop = true;
     const roomFilter = ctx.createBiquadFilter();
-    roomFilter.type = 'lowpass'; roomFilter.frequency.value = 320;
-    const roomGain = ctx.createGain(); roomGain.gain.value = 0.5;
+    roomFilter.type = 'lowpass'; roomFilter.frequency.value = 800;
+    const roomGain = ctx.createGain(); roomGain.gain.value = 0.9;
     roomNoise.connect(roomFilter).connect(roomGain).connect(base);
     roomNoise.start();
-    osc('sine', 100, 0.012, base);
+    osc('sine', 200, 0.02, base);
 
     // 警報パルス：遠くの警報が断続的に鳴る。速さと音量は緊張度で変わる
     const pulseOsc = ctx.createOscillator();
@@ -137,20 +140,26 @@
   // 緊張度から各層の音量を決める。急に切り替わらないよう必ずランプする
   function applyTension() {
     if (!ctx || !layers) return;
-    ramp(layers.base.gain, 0.5 + tension * 0.2, 2);
-    ramp(layers.pulse.gain, Math.max(0, tension - 0.22) * 0.16, 1.5);
-    ramp(layers.hiss.gain, Math.max(0, tension - 0.45) * 0.1, 2);
+    ramp(layers.base.gain, 0.85 + tension * 0.25, 2);
+    ramp(layers.pulse.gain, Math.max(0, tension - 0.22) * 0.4, 1.5);
+    ramp(layers.hiss.gain, Math.max(0, tension - 0.45) * 0.22, 2);
     ramp(pulseLfo.frequency, 0.45 + tension * 1.5, 1.5);
   }
 
   function ensureStarted() {
-    if (started) { if (ctx && ctx.state === 'suspended') ctx.resume(); return; }
+    // iPhone: マナーモードでも鳴る再生カテゴリにし、interrupted状態からも復帰させる
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (started) { if (ctx && ctx.state !== 'running') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
     buildGraph();
     started = true;
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume();
+    // 無音バッファをタップ直後に鳴らしてiOSの音声ロックを外す
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.connect(ctx.destination); src.start(0);
     applyTension();
   }
 
@@ -187,16 +196,16 @@
     const t = ctx.currentTime + 0.05;
     if (kind === 'won') {
       // 業務終了のチャイム（静かな長三和音）
-      tone(659.25, t, 1.6, 0.08);
-      tone(830.61, t + 0.18, 1.6, 0.06);
-      tone(987.77, t + 0.36, 2.0, 0.06);
+      tone(659.25, t, 1.6, 0.15);
+      tone(830.61, t + 0.18, 1.6, 0.12);
+      tone(987.77, t + 0.36, 2.0, 0.12);
     } else {
       // 区画封鎖：下がる警報と低い唸り
-      const o = tone(220, t, 2.4, 0.1, 'triangle');
+      const o = tone(220, t, 2.4, 0.18, 'triangle');
       o.frequency.exponentialRampToValueAtTime(55, t + 2.2);
-      tone(110, t + 0.1, 2.4, 0.12);
-      tone(466.16, t, 0.5, 0.04);
-      tone(466.16, t + 0.7, 0.5, 0.04);
+      tone(110, t + 0.1, 2.4, 0.2);
+      tone(466.16, t, 0.5, 0.09);
+      tone(466.16, t + 0.7, 0.5, 0.09);
     }
   }
 
