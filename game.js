@@ -1,4 +1,4 @@
-// 収容手順書 — 試作版
+// 異種収容局 収容手順書 — 試作版
 // ビルド不要。ブラウザで index.html を開けば動く。
 (function () {
   'use strict';
@@ -8,13 +8,38 @@
   const STATS_KEY = 'containment-protocol-stats-v1';
   const MAX_DAMAGE = 10;      // 施設の耐久。被害がここに達すると崩壊
   const MAX_AGITATION = 6;    // 興奮がここに達すると脱走未遂
-  const BREACH_DAMAGE = 2;
   const BREACH_RESET = 3;
-  const TOTAL_OBSERVES = 8;    // 観察は3体で共有の回数。誰にどれだけ使うかを選ぶ
+  const RANK_KEY = 'containment-protocol-rank-v1';
   const DEEP_OBSERVE = 3;      // 同じ怪物をこの回数目以降に観察すると、記録を照合して誤情報を暴ける
-  const DEEP_AGITATION = 2;    // ただし深い観察は興奮+2（通常は+1）
-  const LIES_MIN = 1, LIES_MAX = 1; // 1体あたりの誤情報の数
-  const PROTOCOL_LENGTH = 3;
+  const DEEP_AGITATION = 2;    // ただし照合つきの観察は興奮+2（通常は+1）
+
+  // 異種レベル（怪物の危険度）。失敗したときの被害の大きさが変わる
+  const LEVELS = {
+    green:  { name: 'グリーン', note: '普通', cls: 'lv-green',  reverseDamage: 1, breachDamage: 1 },
+    yellow: { name: 'イエロー', note: '危険', cls: 'lv-yellow', reverseDamage: 1, breachDamage: 2 },
+    red:    { name: 'レッド',   note: '危険すぎ', cls: 'lv-red', reverseDamage: 2, breachDamage: 3 },
+  };
+
+  // 階級（昇進するほど怪物が難しくなり、できることも増える）
+  // 新しい階級はこの配列の最後に足すだけでよい。
+  //   lengths : 怪物ごとの手順の枚数（ここから毎回ランダムに選ぶ）
+  //   observes: 観察回数（3体で共有）
+  //   lies    : 1体あたりの誤情報の数
+  //   verify  : 記録照合ができるか（3回目以降の観察で誤情報を暴く）
+  //   chain   : 怪物同士が影響し合うか（騒ぎが待機中の怪物に伝わる）
+  //   suppress: 緊急鎮圧（興奮を0にする）を1回の業務で何回使えるか
+  //   level   : 担当する怪物の異種レベル（管理部長・施設長でレッドを追加予定）
+  const RANKS = [
+    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, level: 'green',
+      intro: '担当は異種レベル・グリーン。手順は3枚、手がかりはすべて本物。失敗しても被害は小さい。',
+      unlock: '' },
+    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, level: 'yellow',
+      intro: '担当は異種レベル・イエロー。手順が4枚の個体が混ざり、記録に誤情報が1件ずつ紛れ込む。',
+      unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
+    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, level: 'yellow',
+      intro: '担当は異種レベル・イエロー。手順はすべて4枚。騒ぎは隣接区画の待機中の個体にも伝わる。',
+      unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
+  ];
 
   const CARDS = {
     sedate:  { name: '鎮静', icon: '💉', text: '薬剤で動きを鈍らせる' },
@@ -28,16 +53,16 @@
   // 怪物：key は必ず手順に含まれるカード（種族の個性）
   const MONSTERS = [
     {
-      id: 'K-017', name: '囁く肉塊', key: 'sound',
-      desc: '壁越しに職員の声を真似る、脈打つ肉の塊。声に応えた者は二度と戻らない。',
+      id: '異種No.017', name: '囁く肉塊', key: 'sound',
+      desc: '概要：脈打つ肉塊。体積約0.8立方メートル。隔壁越しに職員の声を模倣する。<br>特記：模倣された声に応答した職員3名は所在不明。以後、応答を禁止する。',
     },
     {
-      id: 'K-042', name: '影喰い', key: 'dark',
-      desc: '照明の届かない隅に現れる黒い輪郭。光を当てると形を変えて逃げる。',
+      id: '異種No.042', name: '影喰い', key: 'dark',
+      desc: '概要：照明の届かない区画に出現する黒色の輪郭。<br>特記：直接照射すると形状を変えて逃走する。照射後、区画内の人数が1名減っていた事例が2件ある。',
     },
     {
-      id: 'K-108', name: '眠らない子供', key: 'sedate',
-      desc: '収容室の中で延々と歩き回る少女の姿をした何か。目を閉じた記録は一度もない。',
+      id: '異種No.108', name: '眠らない子供', key: 'sedate',
+      desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。<br>特記：閉眼の記録なし。監視映像の確認担当者から、睡眠障害の報告が続いている。',
     },
   ];
 
@@ -69,17 +94,17 @@
     return a;
   }
   const cn = (id) => CARDS[id].name;
-  const POS = ['最初', '2番目', '最後'];
+  const posName = (i, len) => (i === 0 ? '最初' : i === len - 1 ? '最後' : `${i + 1}番目`);
 
   // ===== 生成 =====
-  function makeProtocol(key) {
-    const others = shuffle(CARD_IDS.filter((c) => c !== key)).slice(0, PROTOCOL_LENGTH - 1);
+  function makeProtocol(key, len) {
+    const others = shuffle(CARD_IDS.filter((c) => c !== key)).slice(0, len - 1);
     return shuffle([key, ...others]);
   }
 
   const needClue = (c) => ({ kind: 'need', text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
   const noneedClue = (c) => ({ kind: 'noneed', text: pick(NONEED_TEXT[c]) + `（→ ${cn(c)}は不要）` });
-  const posClue = (c, i) => ({ kind: 'pos', text: `手順の${POS[i]}は「${cn(c)}」らしい。` });
+  const posClue = (c, i, len) => ({ kind: 'pos', text: `手順の${posName(i, len)}は「${cn(c)}」らしい。` });
   const orderClue = (a, b) => ({ kind: 'order', text: `「${cn(a)}」は「${cn(b)}」より先に行うべきだ。` });
 
   // 誤情報：本当の手順と食い違う手がかり。見た目は本物と同じ
@@ -89,11 +114,11 @@
     if (kind === 'need') lie = needClue(pick(unused));
     else if (kind === 'noneed') lie = noneedClue(pick(protocol));
     else if (kind === 'pos') {
-      const i = rand(PROTOCOL_LENGTH);
-      lie = posClue(pick(protocol.filter((c) => c !== protocol[i])), i);
+      const i = rand(protocol.length);
+      lie = posClue(pick(protocol.filter((c) => c !== protocol[i])), i, protocol.length);
     } else {
-      const i = rand(PROTOCOL_LENGTH - 1);
-      const j = i + 1 + rand(PROTOCOL_LENGTH - 1 - i);
+      const i = rand(protocol.length - 1);
+      const j = i + 1 + rand(protocol.length - 1 - i);
       lie = orderClue(protocol[j], protocol[i]);
     }
     lie.lie = true;
@@ -103,26 +128,28 @@
   function makeCluePool(protocol) {
     const pool = [];
     for (const c of CARD_IDS) pool.push(protocol.includes(c) ? needClue(c) : noneedClue(c));
-    protocol.forEach((c, i) => pool.push(posClue(c, i)));
+    protocol.forEach((c, i) => pool.push(posClue(c, i, protocol.length)));
     for (let i = 0; i < protocol.length; i++) {
       for (let j = i + 1; j < protocol.length; j++) pool.push(orderClue(protocol[i], protocol[j]));
     }
-    // 位置そのものの手がかりは強いので後ろ寄せに
+    // 位置そのものの手がかりは強いので後ろ寄せに（4枚の手順は難しいので少し前に出す）
     const weak = shuffle(pool.filter((p) => p.kind !== 'pos'));
     const strong = shuffle(pool.filter((p) => p.kind === 'pos'));
+    if (protocol.length > 3) return [...weak.slice(0, 2), ...shuffle([...strong, ...weak.slice(2, 5)]), ...weak.slice(5)];
     return [...weak.slice(0, 4), ...shuffle([...weak.slice(4), ...strong])];
   }
 
-  function newRun() {
+  function newRun(rankIndex) {
+    const rank = Math.max(0, Math.min(RANKS.length - 1, rankIndex | 0));
+    const R = RANKS[rank];
     const monsters = shuffle(MONSTERS).map((m) => {
-      const protocol = makeProtocol(m.key);
+      const protocol = makeProtocol(m.key, pick(R.lengths));
       const pool = makeCluePool(protocol);
       // 最初の手がかりは「必要/不要」系を1つ
       const firstIdx = pool.findIndex((p) => p.kind === 'need' || p.kind === 'noneed');
       const first = pool.splice(firstIdx, 1)[0];
       // 誤情報を観察1〜4回目あたりに混ぜる（最初から見えている手がかりは本物）
-      const nLies = LIES_MIN + rand(LIES_MAX - LIES_MIN + 1);
-      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, nLies);
+      const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
       for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k));
       return {
         id: m.id,
@@ -135,16 +162,18 @@
       };
     });
     return {
-      version: 2,
+      version: 3,
+      rank,
       monsters,
-      observesLeft: TOTAL_OBSERVES,
+      observesLeft: R.observes,
+      suppressLeft: R.suppress,
       index: 0,
       damage: 0,
       contained: 0,
       slots: [],
       log: [
-        { cls: 'sys', text: '収容業務を開始する。今日の対象は3体。' },
-        { cls: 'sys', text: `観察できるのは3体合わせて${TOTAL_OBSERVES}回まで。記録には誤情報も混じっている。` },
+        { cls: 'sys', text: `異種収容局 第七収容区画。${R.name}として業務を開始する。本日の対象は3体。` },
+        { cls: 'sys', text: `観察できるのは3体合わせて${R.observes}回まで。${R.intro}` },
       ],
       status: 'playing',
     };
@@ -152,6 +181,8 @@
 
   // ===== ゲームロジック（画面から独立） =====
   function current(state) { return state.monsters[state.index]; }
+  function rankOf(state) { return RANKS[state.rank] || RANKS[0]; }
+  function levelOf(state) { return LEVELS[rankOf(state).level] || LEVELS.green; }
   function monsterDef(id) { return MONSTERS.find((m) => m.id === id); }
 
   function addLog(state, text, cls) {
@@ -163,34 +194,56 @@
     const m = current(state);
     m.agitation = Math.max(0, m.agitation + n);
     if (m.agitation >= MAX_AGITATION) {
-      state.damage += BREACH_DAMAGE;
+      const dmg = levelOf(state).breachDamage;
+      state.damage += dmg;
       m.agitation = BREACH_RESET;
-      addLog(state, `⚠ 脱走未遂！ 収容室の壁が破られかけた。被害+${BREACH_DAMAGE}`, 'bad');
+      addLog(state, `⚠ 警報。${m.id} 収容室の隔壁に亀裂。館内放送「当該区画の職員は直ちに退避せよ」（被害+${dmg}）`, 'bad');
       checkCollapse(state);
+      if (state.status === 'playing') spreadUnrest(state, '隔壁の損傷');
     }
+  }
+
+  // 上級以上：騒ぎが待機中の怪物に伝わる（待機中は脱走しないが、興奮した状態で搬入される）
+  function spreadUnrest(state, why) {
+    if (!rankOf(state).chain) return;
+    const waiting = state.monsters.slice(state.index + 1);
+    if (!waiting.length) return;
+    waiting.forEach((w) => { w.agitation = Math.min(MAX_AGITATION - 1, w.agitation + 1); });
+    addLog(state, `館内放送「${why}を確認。隣接区画の対象に動揺あり」（待機中の対象の興奮+1）`, 'meh');
+  }
+
+  function suppress(state) {
+    const m = current(state);
+    if (state.status !== 'playing' || !(state.suppressLeft > 0) || m.agitation === 0) return false;
+    state.suppressLeft--;
+    m.agitation = 0;
+    addLog(state, '緊急鎮圧を実施。区画に鎮静ガスを充填した。対象の興奮が0になった。', 'ok');
+    return true;
   }
 
   function checkCollapse(state) {
     if (state.damage >= MAX_DAMAGE && state.status === 'playing') {
       state.damage = MAX_DAMAGE;
       state.status = 'lost';
-      addLog(state, '施設の機能が停止した。収容違反が連鎖している……', 'bad');
+      addLog(state, '全区画の照明が落ちた。館内放送は途中で途切れ、以後、応答はない。', 'bad');
     }
   }
 
-  function observeCost(m) { return m.observed + 1 >= DEEP_OBSERVE ? DEEP_AGITATION : 1; }
+  const isDeep = (state, m) => rankOf(state).verify && m.observed + 1 >= DEEP_OBSERVE;
+  function observeCost(state, m) { return isDeep(state, m) ? DEEP_AGITATION : 1; }
 
   function observe(state) {
     const m = current(state);
     if (state.status !== 'playing' || state.observesLeft <= 0 || m.cluePool.length === 0) return false;
-    const cost = observeCost(m);
+    const cost = observeCost(state, m);
+    const deep = isDeep(state, m);
     state.observesLeft--;
     m.observed++;
     const clue = m.cluePool.shift();
     m.clues.push(clue);
     addLog(state, `観察：${clue.text}`, 'sys');
     // 深い観察：これまでの記録を照合し、誤情報をすべて暴く
-    if (m.observed >= DEEP_OBSERVE) {
+    if (deep) {
       const lies = m.clues.filter((c) => c.lie && !c.exposed);
       lies.forEach((c) => { c.exposed = true; });
       if (lies.length) addLog(state, `照合：記録のうち${lies.length}件が誤情報だと判明した。`, 'ok');
@@ -203,7 +256,7 @@
 
   function placeCard(state, cardId) {
     if (state.status !== 'playing') return;
-    if (state.slots.length >= PROTOCOL_LENGTH || state.slots.includes(cardId)) return;
+    if (state.slots.length >= current(state).protocol.length || state.slots.includes(cardId)) return;
     state.slots.push(cardId);
   }
 
@@ -213,8 +266,8 @@
 
   // 手順を実行。結果の配列を返す（'ok' / 'reverse' / 'none'）
   function execute(state) {
-    if (state.status !== 'playing' || state.slots.length !== PROTOCOL_LENGTH) return null;
     const m = current(state);
+    if (state.status !== 'playing' || state.slots.length !== m.protocol.length) return null;
     const def = monsterDef(m.id);
     m.attempts++;
     addLog(state, `── 手順実行 #${m.attempts}：${state.slots.map(cn).join(' → ')}`, 'sys');
@@ -223,36 +276,38 @@
       if (state.status !== 'playing') return;
       if (m.protocol[i] === c) {
         results.push('ok');
-        addLog(state, `${i + 1}. ${cn(c)}：成功。${def.name}の動きが鈍った。（興奮−1）`, 'ok');
+        addLog(state, `${i + 1}. ${cn(c)}：有効。対象の活動が低下。（興奮−1）`, 'ok');
         raiseAgitation(state, -1);
       } else if (m.protocol.includes(c)) {
         results.push('reverse');
-        state.damage += 1;
-        addLog(state, `${i + 1}. ${cn(c)}：順番違い！ 逆効果で暴れ出した。（興奮+2・被害+1）`, 'bad');
+        const dmg = levelOf(state).reverseDamage;
+        state.damage += dmg;
+        addLog(state, `${i + 1}. ${cn(c)}：順番の誤り。逆効果。対象が激しく暴れている。（興奮+2・被害+${dmg}）`, 'bad');
         checkCollapse(state);
         raiseAgitation(state, 2);
       } else {
         results.push('none');
-        addLog(state, `${i + 1}. ${cn(c)}：効果なし。対象は苛立っている。（興奮+2）`, 'meh');
+        addLog(state, `${i + 1}. ${cn(c)}：反応なし。対象が苛立っている。（興奮+2）`, 'meh');
         raiseAgitation(state, 2);
       }
     });
+    if (state.status === 'playing' && results.includes('reverse')) spreadUnrest(state, '手順の逸脱');
     const mark = { ok: '○', reverse: '×', none: '−' };
     m.clues.push({ exp: true, text: `実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || '?'}`).join(' → ')}` });
     state.slots = [];
 
-    if (state.status === 'playing' && results.length === PROTOCOL_LENGTH && results.every((r) => r === 'ok')) {
+    if (state.status === 'playing' && results.length === m.protocol.length && results.every((r) => r === 'ok')) {
       state.contained++;
       const healed = state.damage > 0 ? 1 : 0;
       state.damage -= healed;
-      addLog(state, `■ ${def.id}「${def.name}」の収容に成功。${healed ? '施設を補修した（被害−1）' : ''}`, 'ok');
+      addLog(state, `■ ${def.id}「${def.name}」収容完了。記録を更新した。${healed ? '損傷区画を補修（被害−1）' : ''}`, 'ok');
       if (state.index + 1 >= state.monsters.length) {
         state.status = 'won';
-        addLog(state, '本日の収容業務はすべて完了した。', 'ok');
+        addLog(state, '本日の収容業務を終了する。日誌には「異常なし」と記入しておく。', 'ok');
       } else {
         state.index++;
         const next = monsterDef(current(state).id);
-        addLog(state, `次の対象 ${next.id}「${next.name}」が搬入された。`, 'sys');
+        addLog(state, `次の対象 ${next.id}「${next.name}」を搬入。前任者の記録は一部が黒く塗り潰されている。`, 'sys');
       }
     }
     return results;
@@ -265,7 +320,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 2 && s.status === 'playing' ? s : null;
+      return s && s.version === 3 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -274,10 +329,17 @@
     catch (e) { return { runs: 0, clears: 0, best: 0 }; }
   }
   function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) {} }
+  // 到達した最高の階級（0 = 新人研究員）
+  function loadRank() {
+    try { const r = parseInt(localStorage.getItem(RANK_KEY), 10); return r >= 0 ? Math.min(r, RANKS.length - 1) : 0; }
+    catch (e) { return 0; }
+  }
+  function saveRank(r) { try { localStorage.setItem(RANK_KEY, String(r)); } catch (e) {} }
 
   // ===== 画面 =====
   const $ = (id) => document.getElementById(id);
   let state = null;
+  let selectedRank = loadRank();
 
   function show(screen) {
     for (const s of ['title', 'game', 'result']) $('screen-' + s).classList.toggle('hidden', s !== screen);
@@ -298,6 +360,13 @@
   function renderTitle() {
     $('btn-continue').classList.toggle('hidden', !load());
     $('facility').innerHTML = '';
+    const maxRank = loadRank();
+    selectedRank = Math.min(selectedRank, maxRank);
+    $('rank-select').innerHTML = `<div class="muted">現在の階級：<b>${RANKS[maxRank].name}</b>（クリアすると昇進）</div>`
+      + RANKS.map((r, i) => i <= maxRank
+        ? `<button class="rank ${i === selectedRank ? 'selected' : ''}" data-rank="${i}">${r.name}</button>`
+        : `<button class="rank" disabled>🔒 ${r.name}</button>`).join('')
+      + `<div class="hint">${RANKS[selectedRank].intro}</div>`;
     const st = loadStats();
     $('stats').textContent = st.runs
       ? `これまでの記録：挑戦 ${st.runs}回 ／ クリア ${st.clears}回 ／ 最多収容 ${st.best}体`
@@ -306,18 +375,22 @@
 
   function render() {
     if (!state) return;
-    $('facility').innerHTML = `施設被害 ${meter(state.damage, MAX_DAMAGE)} <span>${state.damage}/${MAX_DAMAGE}</span>`
+    const R = rankOf(state);
+    $('facility').innerHTML = `<span class="muted">${R.name}　</span>施設被害 ${meter(state.damage, MAX_DAMAGE)} <span>${state.damage}/${MAX_DAMAGE}</span>`
       + `<span class="muted">　収容 ${state.contained}/${state.monsters.length}</span>`;
 
     const m = current(state);
     const def = monsterDef(m.id);
+    const L = levelOf(state);
     $('monster-panel').innerHTML = `
-      <h3>収容対象（${state.index + 1}/${state.monsters.length}）</h3>
-      <div class="designation">${def.id}</div>
+      <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
+      <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
       <div class="mdesc">${def.desc}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
-      <div class="hint">興奮が${MAX_AGITATION}になると脱走未遂（被害+${BREACH_DAMAGE}）</div>`;
+      <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
+      ${R.suppress ? `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧（残り${state.suppressLeft}回）</button>` : ''}
+      ${waitingHtml(state)}`;
 
     $('clues').innerHTML = m.clues.map((c) => {
       if (c.exp) return `<li><span class="tag">${c.text.replace(/：.*/, '')}</span>：${c.text.replace(/^[^：]*：/, '')}</li>`;
@@ -326,27 +399,40 @@
     }).join('');
     const canObserve = state.observesLeft > 0 && m.cluePool.length > 0;
     $('btn-observe').disabled = !canObserve;
-    const cost = observeCost(m);
+    const cost = observeCost(state, m);
     $('btn-observe').textContent = state.observesLeft > 0
-      ? `観察する（全体の残り${state.observesLeft}回・興奮+${cost}${m.observed + 1 >= DEEP_OBSERVE ? '・記録を照合' : ''}）`
+      ? `観察する（全体の残り${state.observesLeft}回・興奮+${cost}${isDeep(state, m) ? '・記録を照合' : ''}）`
       : '観察できない（回数切れ）';
     const left = state.monsters.length - state.index;
-    $('observe-info').textContent = m.verified
+    $('observe-info').textContent = (m.verified
       ? 'この対象の記録は照合済み。'
-      : `この対象は${m.observed}回観察済み。${DEEP_OBSERVE}回目の観察で記録を照合できる。`
-        + (left > 1 ? `（残り${left - 1}体のぶんも残しておくこと）` : '');
+      : `この対象は${m.observed}回観察済み。` + (R.verify ? `${DEEP_OBSERVE}回目の観察で記録を照合できる。` : ''))
+      + (left > 1 ? `（残り${left - 1}体のぶんも残しておくこと）` : '');
+    $('rules-hint').innerHTML = R.lies
+      ? `観察回数は3体で共有。手がかりには<b>誤情報</b>も混じる（1体${R.lies}件）。<br>同じ対象を3回目以降に観察すると記録を照合して誤情報を暴けるが、興奮+${DEEP_AGITATION}。`
+      : '観察回数は3体で共有。この階級では手がかりはすべて本物。';
 
     let slotHtml = '';
-    for (let i = 0; i < PROTOCOL_LENGTH; i++) {
+    $('slots-title').textContent = `実行する手順（${m.protocol.length}枚・左から順番に実行）`;
+    for (let i = 0; i < m.protocol.length; i++) {
       const c = state.slots[i];
       slotHtml += `<div class="slot" data-slot="${i}"><div class="num">${i + 1}</div>${c ? cardHtml(c) : '空き'}</div>`;
     }
     $('slots').innerHTML = slotHtml;
     $('hand').innerHTML = CARD_IDS.map((id) => cardHtml(id, state.slots.includes(id) ? 'used' : '')).join('');
-    $('btn-execute').disabled = state.slots.length !== PROTOCOL_LENGTH;
+    $('btn-execute').disabled = state.slots.length !== m.protocol.length;
 
     $('log').innerHTML = state.log.map((l) => `<div class="${l.cls}">${l.text}</div>`).join('');
     $('log').scrollTop = $('log').scrollHeight;
+  }
+
+  function waitingHtml(state) {
+    const waiting = state.monsters.slice(state.index + 1);
+    if (!rankOf(state).chain || !waiting.length) return '';
+    return '<div class="waiting"><div class="hint">隣接区画で待機中の対象（騒ぎが伝わる）</div>' + waiting.map((w) => {
+      const d = monsterDef(w.id);
+      return `<div class="row small"><span class="${levelOf(state).cls}">${d.id}</span> ${d.name} ${meter(w.agitation, MAX_AGITATION, 'agi')} <span>${w.agitation}/${MAX_AGITATION}</span></div>`;
+    }).join('') + '</div>';
   }
 
   function finishRun() {
@@ -357,11 +443,20 @@
     saveStats(st);
     clearSave();
     if (state.status === 'won') {
-      $('result-title').innerHTML = '<span class="ok">業務完了</span>';
-      $('result-text').innerHTML = `3体すべての収容に成功した。施設被害 ${state.damage}/${MAX_DAMAGE}。<br>よくやった、担当官。明日もまた新しい対象が届く。`;
+      $('result-title').innerHTML = '<span class="ok">業務終了</span>';
+      let promo = '';
+      const maxRank = loadRank();
+      if (state.rank === maxRank && maxRank + 1 < RANKS.length) {
+        const next = RANKS[maxRank + 1];
+        saveRank(maxRank + 1);
+        selectedRank = maxRank + 1;
+        promo = `<p class="promo">辞令：本日付で<b>${next.name}</b>に任ずる。<br>${next.intro}`
+          + (next.unlock ? `<br>新しくできること：${next.unlock}` : '') + '</p>';
+      }
+      $('result-text').innerHTML = `対象3体の収容を確認。施設被害 ${state.damage}/${MAX_DAMAGE}。<br>${rankOf(state).name}の業務日誌を受理した。明朝、次の対象が搬入される。${promo}`;
     } else {
-      $('result-title').innerHTML = '<span class="bad">施設崩壊</span>';
-      $('result-text').innerHTML = `被害が限界に達し、施設は放棄された。収容できたのは ${state.contained}体。<br>あなたの記録は、次の担当官への手がかりになるだろう。`;
+      $('result-title').innerHTML = '<span class="bad">区画封鎖</span>';
+      $('result-text').innerHTML = `被害が限界に達し、第七収容区画は外部から封鎖された。収容を確認できた対象は ${state.contained}体。<br>担当者の安否は記録されていない。この記録は次の担当者に引き継がれる。`;
     }
     show('result');
   }
@@ -372,7 +467,7 @@
   }
 
   function startNew() {
-    state = newRun();
+    state = newRun(selectedRank);
     save(state);
     show('game');
     render();
@@ -383,6 +478,13 @@
     $('btn-again').onclick = startNew;
     $('btn-continue').onclick = () => { state = load(); if (state) { show('game'); render(); } };
     $('btn-totitle').onclick = () => { show('title'); renderTitle(); };
+    $('rank-select').onclick = (e) => {
+      const el = e.target.closest('button[data-rank]');
+      if (el) { selectedRank = +el.dataset.rank; renderTitle(); }
+    };
+    $('monster-panel').onclick = (e) => {
+      if (e.target.id === 'btn-suppress') { suppress(state); update(); }
+    };
     $('btn-howto').onclick = () => $('howto').classList.remove('hidden');
     $('btn-howto-close').onclick = () => $('howto').classList.add('hidden');
     $('btn-observe').onclick = () => { observe(state); update(); };
@@ -406,7 +508,7 @@
   }
 
   // テストやデバッグ用に公開
-  window.ContainmentGame = { CARDS, MONSTERS, newRun, observe, placeCard, execute, makeProtocol, makeCluePool,
+  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, placeCard, execute, makeProtocol, makeCluePool,
     getState: () => state, setState: (s) => { state = s; update(); } };
 
   bind();

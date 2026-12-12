@@ -1,8 +1,9 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  background: #111412;
-  color: #d8dccf;
+  background: #0b0d0c radial-gradient(ellipse at center, #161a17 0%, #0b0d0c 60%, #050606 100%) fixed;
+  color: #cfd3c6;
+  min-height: 100vh;
   font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
   line-height: 1.6;
 }
@@ -19,7 +20,7 @@ header {
 .hint { color: #7f8a78; font-size: .8rem; margin: 4px 0 0; }
 
 .doc {
-  background: #e9e4d4; color: #222; padding: 24px; border-radius: 4px;
+  background: #d9d2bd linear-gradient(170deg, #e2dcc8 0%, #d6ceb6 70%, #c9bf9f 100%); color: #222; padding: 24px; border-radius: 2px;
   position: relative; box-shadow: 0 4px 18px rgba(0,0,0,.5);
 }
 .doc h1, .doc h2 { margin-top: 0; letter-spacing: .15em; }
@@ -116,3 +117,22 @@ button.primary { background: #4a5f3a; border-color: #6f8a5a; color: #fff; }
 }
 #clues li.lie { color: #7f8a78; }
 #clues .liemark { color: #ff6b6b; font-size: .75rem; border: 1px solid #ff6b6b; border-radius: 3px; padding: 0 4px; }
+#rank-select { margin: 12px 0; }
+#rank-select .rank { margin: 6px 6px 0 0; }
+#rank-select .rank.selected { outline: 2px solid #c9a227; font-weight: bold; }
+.promo { margin-top: 12px; padding: 8px 10px; border: 2px solid #c9a227; border-radius: 4px; }
+.waiting { margin-top: 10px; border-top: 1px dashed #3a4236; padding-top: 6px; }
+.waiting .small { font-size: .8rem; }
+#btn-suppress { margin-top: 8px; }
+
+/* 異種レベル */
+.lv-green { color: #6fcf6f; font-weight: bold; }
+.lv-yellow { color: #e0c341; font-weight: bold; }
+.lv-red { color: #ff4d4d; font-weight: bold; }
+.doc .lv-green { color: #1d7a1d; }
+.doc .lv-yellow { color: #8a6d00; }
+.doc .lv-red { color: #a02020; }
+/* 古い蛍光灯のようなちらつき */
+.title { animation: flicker 7s infinite; }
+@keyframes flicker { 0%, 92%, 100% { opacity: 1; } 93% { opacity: .35; } 94% { opacity: .9; } 95% { opacity: .2; } 96% { opacity: 1; } }
+.idno { border: 1px solid currentColor; border-radius: 3px; padding: 0 6px; letter-spacing: .05em; }
