@@ -12,6 +12,7 @@
   const RANK_KEY = 'containment-protocol-rank-v1';
   const ROSTER_KEY = 'containment-protocol-roster-v1'; // 職員名簿（業務をまたいで残る）
   const DEEP_OBSERVE = 3;      // 同じ怪物をこの回数目以降に観察すると、記録を照合して誤情報を暴ける
+  const FROG_FIRST_RATE = 0.2; // 新人で最初の個体が殿様ガエルになる確率（それ以外は通常の抽選）
   const DEEP_AGITATION = 2;    // ただし照合つきの観察は興奮+2（通常は+1）
 
   // 異種レベル（怪物の危険度）。失敗したときの被害の大きさが変わる
@@ -460,7 +461,11 @@
     const R = RANKS[rank];
     // その階級の担当から3体を引く（手順と使用禁止カードは個体ごとに固定）
     const roster = MONSTERS.filter((m) => m.ranks.includes(rank));
-    const monsters = shuffle(roster.length ? roster : MONSTERS).slice(0, 3).map((m) => {
+    let drawn = shuffle(roster.length ? roster : MONSTERS);
+    // 新人の導入：最初の個体に殿様ガエルが出やすい（物騒な台詞で焦らせる）
+    const frogDef = drawn.find((m) => m.trait === 'nodamage');
+    if (rank === 0 && frogDef && Math.random() < FROG_FIRST_RATE) drawn = [frogDef, ...drawn.filter((m) => m !== frogDef)];
+    const monsters = drawn.slice(0, 3).map((m) => {
       const allowed = CARD_IDS.filter((c) => !m.banned.includes(c));
       const protocol = m.protocol.slice();
       // 潜在異常をもつ異種：露呈したときに足される1枚（手札には最初から入れる）
@@ -539,12 +544,30 @@
     if (state.log.length > 200) state.log.shift();
   }
 
+  // 殿様ガエル：物騒なことばかり言って焦らせるが、実害はない。興奮が高いほど大げさになる
+  const FROG_LINES = [
+    ['面を上げい。余は腹が減ったぞ。', '控えおろう！ 頭が高い！', '遅い！ 打首じゃ！', 'そこの者、家老に告げ口してくれるわ。', '余の前で欠伸をしたな。市中引き回しの上、打首じゃ。'],
+    ['無礼者！ 切腹を申し付ける！', '者ども、出あえ！ 出あえ！', '一族郎党、末代まで打首じゃ！', '島流しじゃ！ 島流しにしてくれる！', 'この城を枕に、討ち死にしてくれるわ！'],
+    ['余の怒りは三日三晩止まらぬぞ！', '天下の兵を挙げ、この局を焼き払ってくれるわ！', '全員打首獄門じゃ！ 晒し首じゃ！', '公方様に申し上げるぞ！ お取り潰しじゃ！ 改易じゃ！', '七代先まで祟ってくれるわ！'],
+  ];
+  function frogLine(state, m) {
+    const tier = m.agitation >= 5 ? 2 : m.agitation >= 3 ? 1 : 0;
+    addLog(state, `${m.id}：「${pick(FROG_LINES[tier])}」`, tier === 2 ? 'bad' : 'meh');
+  }
+
   function raiseAgitation(state, n) {
     const m = current(state);
     m.agitation = Math.max(0, m.agitation + n);
-    if (m.agitation >= MAX_AGITATION && monsterDef(m.id).trait === 'nodamage') {
+    const frog = monsterDef(m.id).trait === 'nodamage';
+    if (frog && m.agitation >= MAX_AGITATION) {
       m.agitation = BREACH_RESET;
-      addLog(state, `${m.id}：「打首じゃ！ 打首じゃ！」と連呼している。施設に被害はない。`, 'meh');
+      addLog(state, `⚠ 警報。館内放送「${m.id} 収容室にて重大な脅迫行為を確認。当該区画の職員は直ちに退避せよ」`, 'bad');
+      addLog(state, `${m.id}：「${pick(FROG_LINES[2])}」`, 'bad');
+      const p = (state.staff || []).find((x) => x.status === '勤務中');
+      addLog(state, `職員記録：${p ? `${p.name}（${p.role}）が退避中に転倒。` : ''}確認の結果、負傷なし。隔壁・設備に損傷なし。対象は体長10センチのカエルのままである。`, 'meh');
+      state.fakeAlarm = true;
+    } else if (frog && n > 0) {
+      frogLine(state, m);
     } else if (m.agitation >= MAX_AGITATION) {
       const dmg = levelOf(state).breachDamage;
       m.agitation = BREACH_RESET;
@@ -921,12 +944,13 @@
         results.push('banned');
         const dmg = levelOf(state).reverseDamage + 1;
         addLog(state, `${i + 1}. ${cn(c)}：使用禁止の手順を実施。対象が激昂した。（興奮+3・被害+${dmg}）`, 'bad');
+        if (def.trait === 'nodamage') addLog(state, `${def.id}：鏡に映った己のまげを見た。「……余の、まげが……」 これは本当にまずい。`, 'bad');
         addDamage(state, dmg);
         raiseAgitation(state, 3);
       } else if (m.protocol.includes(c)) {
         results.push('reverse');
         const dmg = def.trait === 'nodamage' ? 0 : levelOf(state).reverseDamage;
-        addLog(state, `${i + 1}. ${cn(c)}：順番の誤り。逆効果。対象が激しく暴れている。（興奮+2・被害+${dmg}）`, 'bad');
+        addLog(state, def.trait === 'nodamage' ? `${i + 1}. ${cn(c)}：順番の誤り。対象がわめき散らしている。（興奮+2・被害なし）` : `${i + 1}. ${cn(c)}：順番の誤り。逆効果。対象が激しく暴れている。（興奮+2・被害+${dmg}）`, 'bad');
         addDamage(state, dmg);
         raiseAgitation(state, 2);
       } else {
@@ -1158,6 +1182,10 @@
   }
 
   function update() {
+    if (state.fakeAlarm) {
+      state.fakeAlarm = false;
+      document.body.classList.remove('shake'); void document.body.offsetWidth; document.body.classList.add('shake');
+    }
     if (state.status === 'playing') { save(state); render(); }
     else { render(); finishRun(); }
   }
