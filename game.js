@@ -72,6 +72,11 @@
     },
     {
       id: '異種No.108', name: '眠らない子供', key: 'sedate', banned: ['mirror'],
+      // 潜在異常：作業中に本来の異常性が露呈し、異種レベルが上がる（この異種だけ）
+      latent: {
+        omen: '監視映像では、実体の背丈が記録ごとに少しずつ違って見える。',
+        reveal: '手順の終盤、実体の輪郭が崩れ、少女ではない何かが現れかけた。',
+      },
       bannedWhy: '鏡面は使用不可。鏡に映った姿が、収容室の外を歩いていた。',
       desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。<br>特記：閉眼の記録なし。監視映像の確認担当者から、睡眠障害の報告が続いている。',
     },
@@ -253,8 +258,10 @@
   }
 
   // 収容記録の補遺：その回の正解からカード1枚と順番を選び、必ず本物のヒントとして書く
-  function makeRecordHint(protocol, style) {
-    const i = rand(protocol.length);
+  function makeRecordHint(protocol, style, latent) {
+    // 潜在異常をもつ異種では、露呈後に前半/後半が変わりうる「最後から2番目」は選ばない
+    const idx = protocol.map((c, k) => k).filter((k) => !latent || k !== protocol.length - 2);
+    const i = pick(idx);
     const c = protocol[i];
     const len = protocol.length;
     const T = RECORD_TEXT[c];
@@ -325,18 +332,23 @@
     const monsters = shuffle(MONSTERS).map((m) => {
       const allowed = CARD_IDS.filter((c) => !m.banned.includes(c));
       const protocol = makeProtocol(m.key, pick(R.lengths), allowed);
-      const hand = makeHand(protocol, allowed, R.dummies);
-      const record = makeRecordHint(protocol, R.record);
-      const signs = makeSigns(protocol, hand, record.card);
+      // 潜在異常をもつ異種：露呈したときに足される1枚を最初に決めておく（手札には最初から入れる）
+      const extra = m.latent ? pick(allowed.filter((c) => !protocol.includes(c))) : null;
+      const hand = extra ? makeHand([...protocol, extra], allowed, Math.max(0, R.dummies - 1)) : makeHand(protocol, allowed, R.dummies);
+      const plainHand = hand.filter((c) => c !== extra);
+      const record = makeRecordHint(protocol, R.record, !!m.latent);
+      const signs = makeSigns(protocol, plainHand, record.card);
       // 所見で扱うカードの「必要／不要」は、検証の手がかりとして出す
-      const pool = makeCluePool(protocol, hand)
+      const pool = makeCluePool(protocol, plainHand)
         .filter((p) => !((p.kind === 'need' || p.kind === 'noneed') && signs.some((sg) => sg.card === p.card)));
       pool.push(pool.shift()); // 所見の検証で「必要／不要」は出るので、先頭の弱い手がかりは後ろへ回す
       // 誤情報を観察1〜4回目あたりに混ぜる
       const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
-      for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k, hand));
+      for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k, plainHand));
       // 検証：観察するたびに、通常の手がかりに加えて所見を1つずつ検証する（必ず本物）
       const verifyQueue = signs.map(verifyClue);
+      // 予兆：観察2〜4回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
+      if (extra) pool.splice(1 + rand(3), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
       return {
         id: m.id,
         protocol,
@@ -349,10 +361,12 @@
         agitation: 0,
         attempts: 0,
         record,
+        extra,
+        latent: !!extra,
       };
     });
     return {
-      version: 10,
+      version: 11,
       stages: [],
       rank,
       monsters,
@@ -376,7 +390,11 @@
   // ===== ゲームロジック（画面から独立） =====
   function current(state) { return state.monsters[state.index]; }
   function rankOf(state) { return RANKS[state.rank] || RANKS[0]; }
-  function levelOf(state) { return LEVELS[rankOf(state).level] || LEVELS.green; }
+  const LEVEL_ORDER = ['green', 'yellow', 'red'];
+  function levelOf(state, m) {
+    const mm = m || current(state);
+    return LEVELS[(mm && mm.level) || rankOf(state).level] || LEVELS.green;
+  }
   function monsterDef(id) { return MONSTERS.find((m) => m.id === id); }
 
   function addLog(state, text, cls) {
@@ -434,7 +452,7 @@
     addLog(state, `■ 区画状態更新（被害${st.at}）：${st.title}。${st.text}`, 'bad');
     if (st.at === 3) {
       // 禁忌：手札にあるが手順に使わないカードを1枚、使えないように示す
-      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo);
+      const cand = m.hand.filter((c) => !m.protocol.includes(c) && c !== m.taboo && c !== m.extra);
       if (cand.length) {
         m.taboo = pick(cand);
         stageNote(m, `区画状態（被害3）：対象は「${cn(m.taboo)}」を受け付けない。禁忌として手札から外す。`);
@@ -473,6 +491,24 @@
     if (!others.length) return clue;
     const pair = shuffle([cn(c), cn(pick(others))]).join('／');
     return Object.assign({}, clue, { noisy: true, text: clue.text.split(cn(c)).join(`${pair}（判読不能）`) });
+  }
+
+  // 潜在異常の露呈：異種レベルが1段上がり、残りの手順が1枚増える（最後の1枚の直前に差し込まれる）
+  function revealLatent(state, m) {
+    const def = monsterDef(m.id);
+    const from = levelOf(state, m);
+    const idx = LEVEL_ORDER.indexOf(m.level || rankOf(state).level);
+    m.level = LEVEL_ORDER[Math.min(LEVEL_ORDER.length - 1, idx + 1)];
+    const to = levelOf(state, m);
+    const oldLast = m.protocol.length - 1;
+    m.protocol.splice(oldLast, 0, m.extra);
+    // 「最後」を指していた位置情報は、新しい最後に付け替える（文面はそのまま正しい）
+    if (m.record && m.record.pos === oldLast) m.record.pos = oldLast + 1;
+    if (m.revealed) m.revealed = m.revealed.map((k) => (k === oldLast ? oldLast + 1 : k));
+    if (!m.hand.includes(m.extra)) m.hand.push(m.extra);
+    m.reassessed = `作業中に本来の異常性が露呈。異種レベルを${from.name}から${to.name}に引き上げる。収容手順は${m.protocol.length}枚に改める（最後の1枚の直前に1枚追加）。`;
+    addLog(state, `⚠ ${def.latent.reveal}`, 'bad');
+    addLog(state, `■ 再評価：${m.id} ${m.reassessed} 実施中の手順は中断した。`, 'bad');
   }
 
   // 応急鎮静：手順の枠を使わない対応カード。興奮を2下げる（回数制限あり）
@@ -555,12 +591,18 @@
     m.attempts++;
     addLog(state, `── 手順実行 #${m.attempts}：${state.slots.map(cn).join(' → ')}`, 'sys');
     const results = [];
+    let revealed = false;
     state.slots.forEach((c, i) => {
-      if (state.status !== 'playing') return;
+      if (state.status !== 'playing' || revealed) return;
       if (m.protocol[i] === c) {
         results.push('ok');
         addLog(state, `${i + 1}. ${cn(c)}：有効。対象の活動が低下。（興奮−1）`, 'ok');
         raiseAgitation(state, -1);
+        // 潜在異常の露呈：最後の1枚の直前まで正しく進むと発動する
+        if (m.latent && !m.reassessed && i === m.protocol.length - 2 && results.every((r) => r === 'ok')) {
+          revealLatent(state, m);
+          revealed = true;
+        }
       } else if (m.protocol.includes(c)) {
         results.push('reverse');
         const dmg = levelOf(state).reverseDamage;
@@ -575,7 +617,7 @@
     });
     if (state.status === 'playing' && results.includes('reverse')) spreadUnrest(state, '手順の逸脱');
     const mark = { ok: '○', reverse: '×', none: '−' };
-    m.clues.push({ exp: true, text: `実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || '?'}`).join(' → ')}` });
+    m.clues.push({ exp: true, text: `実験#${m.attempts}：${state.slots.map((c, i) => `${cn(c)}${mark[results[i]] || (revealed ? '（中断）' : '?')}`).join(' → ')}` });
     state.slots = [];
 
     if (state.status === 'playing' && results.length === m.protocol.length && results.every((r) => r === 'ok')) {
@@ -602,7 +644,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 10 && s.status === 'playing' ? s : null;
+      return s && s.version === 11 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -673,7 +715,7 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${def.desc}<br>補遺：${m.record ? m.record.text : ''}
+      <div class="mdesc">${def.desc}${def.latent ? '<br>' + def.latent.omen : ''}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}<br>補遺：${m.record ? m.record.text : ''}
       ${(m.signs || []).length ? '<div class="signs">行動所見（2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
       使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
@@ -742,7 +784,7 @@
     if (!rankOf(state).chain || !waiting.length) return '';
     return '<div class="waiting"><div class="hint">隣接区画で待機中の対象（騒ぎが伝わる）</div>' + waiting.map((w) => {
       const d = monsterDef(w.id);
-      return `<div class="row small"><span class="${levelOf(state).cls}">${d.id}</span> ${d.name} ${meter(w.agitation, MAX_AGITATION, 'agi')} <span>${w.agitation}/${MAX_AGITATION}</span></div>`;
+      return `<div class="row small"><span class="${levelOf(state, w).cls}">${d.id}</span> ${d.name} ${meter(w.agitation, MAX_AGITATION, 'agi')} <span>${w.agitation}/${MAX_AGITATION}</span></div>`;
     }).join('') + '</div>';
   }
 
