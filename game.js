@@ -10,6 +10,7 @@
   const MAX_AGITATION = 6;    // 興奮がここに達すると脱走未遂
   const BREACH_RESET = 3;
   const RANK_KEY = 'containment-protocol-rank-v1';
+  const ROSTER_KEY = 'containment-protocol-roster-v1'; // 職員名簿（業務をまたいで残る）
   const DEEP_OBSERVE = 3;      // 同じ怪物をこの回数目以降に観察すると、記録を照合して誤情報を暴ける
   const DEEP_AGITATION = 2;    // ただし照合つきの観察は興奮+2（通常は+1）
 
@@ -145,6 +146,51 @@
     };
   }
 
+  // ===== 職員 =====
+  const SURNAMES = ['佐伯', '久住', '真壁', '槙野', '御影', '早瀬', '篠原', '宮守', '朽木', '芹沢', '氷室', '鳴海', '日下部', '葛城', '桐生', '高遠', '那須', '秋庭', '白石', '堂島', '五十嵐', '水無瀬', '宇佐見', '村雨'];
+  const GIVEN = ['誠', '透', '玲', '実', '奏', '亘', '凛', '静', '司', '律', '陽', '環', '駿', '澪', '恵', '航', '詩織', '直人', '弥生', '一樹', '紗季', '修', '朔', '冬子'];
+  const ROLES = ['投薬担当', '警備班', '記録係', '監視員', '搬入担当', '清掃員'];
+  const STAFF_SIZE = 4;
+
+  function makeStaff() {
+    const names = new Set();
+    const staff = [];
+    while (staff.length < STAFF_SIZE) {
+      const name = `${pick(SURNAMES)} ${pick(GIVEN)}`;
+      if (names.has(name)) continue;
+      names.add(name);
+      staff.push({ name, role: pick(ROLES), status: '勤務中', note: '' });
+    }
+    return staff;
+  }
+
+  // 職員に起きたことを、淡々と記録する
+  function staffEvent(state, kind) {
+    if (!state.staff) return;
+    const m = current(state);
+    const active = state.staff.filter((p) => p.status === '勤務中' || p.status === '負傷');
+    if (!active.length) return;
+    if (kind === 'breach') {
+      const healthy = active.filter((p) => p.status === '勤務中');
+      const p = pick(healthy.length ? healthy : active);
+      if (p.status === '勤務中') {
+        p.status = '負傷';
+        p.note = `${m.id} 収容室の隔壁破損時、破片により負傷。`;
+      } else {
+        p.status = '行方不明';
+        p.note = `${m.id} 収容室の隔壁破損後、所在を確認できず。捜索は打ち切られた。`;
+      }
+      addLog(state, `職員記録：${p.name}（${p.role}）を「${p.status}」に変更。`, 'meh');
+    } else if (kind === 'injury') {
+      const p = pick(active);
+      p.status = '殉職';
+      p.note = `${m.id} の鎮圧作業中に死亡。遺体の一部は回収されていない。`;
+      addLog(state, `職員記録：${p.name}（${p.role}）を「殉職」に変更。`, 'bad');
+    } else if (kind === 'collapse') {
+      active.forEach((p) => { p.status = '行方不明'; p.note = '第七収容区画の封鎖時、区画内に残留。以後の記録なし。'; });
+    }
+  }
+
   // ===== ユーティリティ =====
   const rand = (n) => Math.floor(Math.random() * n);
   const pick = (arr) => arr[rand(arr.length)];
@@ -265,13 +311,15 @@
       };
     });
     return {
-      version: 8,
+      version: 9,
       stages: [],
       rank,
       monsters,
       observesLeft: R.observes,
       suppressLeft: R.suppress,
       sedativesLeft: R.sedatives,
+      staff: makeStaff(),
+      term: loadStats().runs + 1,
       index: 0,
       damage: 0,
       contained: 0,
@@ -303,6 +351,7 @@
       m.agitation = BREACH_RESET;
       addLog(state, `⚠ 警報。${m.id} 収容室の隔壁に亀裂。館内放送「当該区画の職員は直ちに退避せよ」（被害+${dmg}）`, 'bad');
       addDamage(state, dmg);
+      if (state.status === 'playing') staffEvent(state, 'breach');
       if (state.status === 'playing') spreadUnrest(state, '隔壁の損傷');
     }
   }
@@ -351,6 +400,7 @@
       }
     } else if (st.at === 6) {
       state.suppressLeft = 0;
+      staffEvent(state, 'injury');
       const known = m.record && m.record.pos !== undefined ? m.record.pos : -1;
       const cand = m.protocol.map((c, i) => i).filter((i) => i !== known && !(m.revealed || []).includes(i));
       if (cand.length) {
@@ -408,6 +458,7 @@
     if (state.damage >= MAX_DAMAGE && state.status === 'playing') {
       state.damage = MAX_DAMAGE;
       state.status = 'lost';
+      staffEvent(state, 'collapse');
       addLog(state, '全区画の照明が落ちた。館内放送は途中で途切れ、以後、応答はない。', 'bad');
     }
   }
@@ -510,7 +561,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 8 && s.status === 'playing' ? s : null;
+      return s && s.version === 9 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -519,6 +570,11 @@
     catch (e) { return { runs: 0, clears: 0, best: 0 }; }
   }
   function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) {} }
+  function loadRoster() {
+    try { return JSON.parse(localStorage.getItem(ROSTER_KEY)) || []; } catch (e) { return []; }
+  }
+  function saveRoster(r) { try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r.slice(-300))); } catch (e) {} }
+
   // 到達した最高の階級（0 = 新人研究員）
   function loadRank() {
     try { const r = parseInt(localStorage.getItem(RANK_KEY), 10); return r >= 0 ? Math.min(r, RANKS.length - 1) : 0; }
@@ -619,6 +675,8 @@
     $('slots').innerHTML = slotHtml;
     $('hand-title').textContent = `手札（${m.hand.length}枚）`;
     $('hand').innerHTML = m.hand.map((id) => cardHtml(id, id === m.taboo ? 'used taboo' : state.slots.includes(id) ? 'used' : '')).join('');
+    $('staff').innerHTML = '<h3>配属職員（第' + (state.term || 1) + '期）</h3>' + (state.staff || []).map((p) =>
+      `<span class="staff st-${p.status}">${p.name}<small>${p.role}・${p.status}</small></span>`).join('');
     const stages = STAGES.filter((st) => (state.stages || []).includes(st.at));
     $('sector').classList.toggle('hidden', !stages.length);
     $('sector').innerHTML = '<h3>区画状態</h3><ul>' + stages.map((st) => `<li><b>被害${st.at}：${st.title}</b>　${st.text}</li>`).join('') + '</ul>';
@@ -626,6 +684,15 @@
 
     $('log').innerHTML = state.log.map((l) => `<div class="${l.cls}">${l.text}</div>`).join('');
     $('log').scrollTop = $('log').scrollHeight;
+  }
+
+  function renderRoster() {
+    const r = loadRoster().slice().reverse();
+    const lost = r.filter((p) => p.status !== '異動').length;
+    $('roster-body').innerHTML = r.length
+      ? `<p class="muted">記載 ${r.length}名 ／ うち殉職・行方不明・負傷 ${lost}名</p><table class="roster"><tr><th>期</th><th>氏名</th><th>職務</th><th>状態</th><th>備考</th></tr>`
+        + r.map((p) => `<tr class="st-${p.status}"><td>${p.term}</td><td>${p.name}</td><td>${p.role}</td><td>${p.status}</td><td>${p.note}</td></tr>`).join('') + '</table>'
+      : '<p>記載なし。</p>';
   }
 
   function waitingHtml(state) {
@@ -638,6 +705,10 @@
   }
 
   function finishRun() {
+    const roster = loadRoster();
+    (state.staff || []).forEach((p) => roster.push({ term: state.term, name: p.name, role: p.role,
+      status: p.status === '勤務中' ? '異動' : p.status, note: p.status === '勤務中' ? '業務終了後、他区画へ異動。' : p.note }));
+    saveRoster(roster);
     const st = loadStats();
     st.runs++;
     if (state.status === 'won') st.clears++;
@@ -688,6 +759,8 @@
       if (e.target.id === 'btn-suppress') { suppress(state); update(); }
       if (e.target.id === 'btn-sedative') { sedative(state); update(); }
     };
+    $('btn-roster').onclick = () => { renderRoster(); $('roster').classList.remove('hidden'); };
+    $('btn-roster-close').onclick = () => $('roster').classList.add('hidden');
     $('btn-howto').onclick = () => $('howto').classList.remove('hidden');
     $('btn-howto-close').onclick = () => $('howto').classList.add('hidden');
     $('btn-observe').onclick = () => { observe(state); update(); };
