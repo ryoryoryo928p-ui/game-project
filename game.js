@@ -10,6 +10,7 @@
   const MAX_AGITATION = 6;    // 興奮がここに達すると脱走未遂
   const BREACH_RESET = 3;
   const RANK_KEY = 'containment-protocol-rank-v1';
+  const ADDENDA_KEY = 'containment-protocol-contained-v1'; // 個体ごとの収容成功回数（補遺の開示に使う）
   const ROSTER_KEY = 'containment-protocol-roster-v1'; // 職員名簿（業務をまたいで残る）
   const DEEP_OBSERVE = 3;      // 同じ怪物をこの回数目以降に観察すると、記録を照合して誤情報を暴ける
   const FROG_FIRST_RATE = 0.2; // 新人で最初の個体が殿様ガエルになる確率（それ以外は通常の抽選）
@@ -64,6 +65,7 @@
   //   special : 手順の枠の外で使える特別対応（1体につき1回。必ず代償か条件つき）
   //   trait   : 固有の性質（count / wet / love / escalate / nodamage）
   //   latent  : 潜在異常（作業中に本来の異常性が露呈し、異種レベルが上がる）
+  //   addenda : 補遺。この個体の収容に成功するたび1行ずつ開示される（3行目で落ち）
   //   lies    : 階級に関係なく混じる誤情報の数（嘘をつく個体）  initAgitation: 搬入時の興奮
   const MONSTERS = [
     {
@@ -167,11 +169,16 @@
     {
       id: '異種No.008', ordered: true, name: '殿様ガエル', level: 'green', ranks: [0],
       protocol: ['feed', 'isolate', 'sedate'], banned: ['mirror'],
-      desc: '概要：体長約10cmのトノサマガエル。頭部に髷を結っている。人語を解し、職員に対して命令口調で発話する。命令に従わない場合、「打首」「切腹」等の語を連呼する。発話以外の異常性は確認されていない。<br>特記：最初に献上品（餌）を差し出すと、発話が穏やかになる。穏やかなうちに、隔壁で囲った区画へ「御殿でございます」と案内すると、自ら入室する。入室後に鎮静剤を勧めると「苦しゅうない」と発話し、睡眠状態へ移行する。順序を違えた場合は「無礼者」と発話するが、それ以外の被害は確認されていない。<br>固有：興奮しても施設に被害は出ない（使用禁止カードを除く）。これまでに発せられた打首の宣告は計214件、執行は0件である。',
+      desc: '概要：体長約10cmのトノサマガエル。頭部に髷を結っている。人語を解し、職員に対して命令口調で発話する。命令に従わない場合、「打首」「切腹」等の語を連呼する。発話以外の異常性は確認されていない。<br>特記：最初に献上品（餌）を差し出すと、発話が穏やかになる。穏やかなうちに、隔壁で囲った区画へ「御殿でございます」と案内すると、自ら入室する。入室後に鎮静剤を勧めると「苦しゅうない」と発話し、睡眠状態へ移行する。順序を違えた場合は「無礼者」と発話し、宣告の語を連呼する。',
       bannedWhy: '鏡面は使用不可。鏡に映った自身の髷を視認し、約12時間にわたり「打首」と発話し続けた。同日、担当職員1名が配置転換を申請した。',
       obs: { card: 'feed', need: true, text: '蠅を差し入れると、「苦しゅうない」と言って命令をやめた。' },
       special: { id: 'audience', name: '謁見する', text: '手がかり1件（興奮は上がらない）', cost: '観察回数−1' },
       trait: 'nodamage',
+      addenda: [
+        '「打首」「切腹」「市中引き回し」等の宣告が頻繁に行われる。職員への威嚇発言は、収容作業中も継続する。',
+        '宣告の実行は、現在まで確認されていない。',
+        '打首の宣告は計214件、執行は0件である。宣告の最中に謁見を申し出た職員は、通常より長く話を聞くことができた。',
+      ],
     },
     {
       id: '異種No.056', name: 'おしゃべりドクロ', level: 'green', ranks: [0],
@@ -192,6 +199,11 @@
       lore: ['引き渡された宝石を所持し続けた職員は、対象を屋外へ放ちたいという衝動を訴える。放たれた個体の行方を、記録は追っていない。'],
       bannedWhy: '鏡面は使用不可。鏡像を同種個体と認識し、鳴き声で群れを呼ぶ行動が確認されている。',
       obs: { card: 'dark', need: true, text: '照明を落とすと、鳥は巣に戻って動かなくなった。' },
+      addenda: [
+        '引き渡された宝石は、鑑定の結果いずれも本物であった。',
+        '宝石を受け取った職員のうち3名が、収容室の扉を開けようとして制止された。',
+        '対象の興奮が見られない状態で受け取った宝石については、所持した職員から衝動の訴えがない。',
+      ],
       special: { id: 'trade', name: '餌と宝石を交換する', text: '観察回数+2 か 被害−1', cost: '収容後に「放つ」の誘惑が残る（押すと被害+3）' },
       latent: {
         extra: 'feed',
@@ -540,7 +552,7 @@
       // 行動所見：塗り潰された1枚を探すためだけに使う（上級のみ）
       const signs = vague ? makeSigns([vague], plainHand.filter((c) => c === vague || !protocol.includes(c)), null) : [];
       const verifyQueue = signs.map(verifyClue);
-      const pool = tutorial ? [] : makeOrderPool(protocol, plainHand, vague)
+      const pool = makeOrderPool(protocol, plainHand, vague)
         .filter((p) => !((p.kind === 'need' || p.kind === 'noneed') && signs.some((sg) => sg.card === p.card)));
       // 予兆：観察1〜3回目のどこかで、露呈のときに要るカードが分かる（必ず本物）
       if (extra) pool.splice(rand(Math.min(3, pool.length + 1)), 0, { text: `予兆：作業が終わりに近づくと、対象は別の何かに変わりかける。そのときは「${cn(extra)}」が要る、と前任者の報告にある。` });
@@ -833,7 +845,7 @@
     if (sp.needNext && state.index + 1 >= state.monsters.length) return '次に収容する個体がいない';
     if (sp.id === 'even' && state.observesLeft <= 0) return '観察回数が残っていない';
     if (sp.id === 'sing' && !(state.sedativesLeft > 0)) return '応急鎮静が残っていない';
-    if (['audience', 'listen'].includes(sp.id) && state.observesLeft <= 0) return '観察回数が残っていない';
+    if (['audience', 'listen'].includes(sp.id) && state.observesLeft <= 0 && !(sp.id === 'audience' && knows(monsterDef(m.id)) && m.agitation >= 3)) return '観察回数が残っていない';
     if (['audience', 'nod'].includes(sp.id) && !m.cluePool.length) return 'これ以上の記録はない';
     if (['callback', 'dress', 'step'].includes(sp.id) && !unknownPositions(m).length) return '位置はすべて判明している';
     if (['even', 'sweep', 'lullaby', 'sing', 'cutlight', 'rewind', 'listen'].includes(sp.id) && m.agitation === 0) return '対象は落ち着いている';
@@ -913,8 +925,12 @@
         addLog(state, '特別対応「一緒に歌う」：投薬班が歌に加わった。声が揃い、合唱が静まる。投薬班はそのまま水場へ向かった。（興奮−3・応急鎮静の残り−1）', 'meh');
         break;
       case 'audience':
-        state.observesLeft--;
-        addLog(state, '特別対応「謁見する」：殿に拝謁した。「面を上げい」。長い自慢話の中に、使えそうな話が一つあった。（観察回数−1・興奮は上がらない）', 'ok');
+        if (knows(monsterDef(m.id)) && m.agitation >= 3) {
+          addLog(state, '特別対応「謁見する」：宣告の最中に、構わず謁見を申し出た。殿は機嫌よく長話を始めた。（観察回数は減らない・興奮は上がらない）', 'ok');
+        } else {
+          state.observesLeft--;
+          addLog(state, '特別対応「謁見する」：殿に拝謁した。「面を上げい」。長い自慢話の中に、使えそうな話が一つあった。（観察回数−1・興奮は上がらない）', 'ok');
+        }
         drawClue(state, m, false);
         break;
       case 'nod': {
@@ -934,7 +950,8 @@
         addLog(state, '特別対応「話を聞く」：記録係が対象の話を最後まで聞いた。泣き声が小さくなる。記録係はその日、観察に戻らなかった。（興奮−3・観察回数−1）', 'ok');
         break;
       case 'trade':
-        m.jewel = true;
+        m.jewel = !(knows(monsterDef(m.id)) && m.agitation === 0);
+        if (!m.jewel) addLog(state, '対象が落ち着いている間に宝石を受け取った。補遺の記述どおりなら、衝動は起きないはずだ。', 'ok');
         if (opt === 'repair') {
           state.damage--;
           addLog(state, '特別対応「餌と宝石を交換する」：餌と引き換えに、青い石を受け取った。売却して損傷区画を補修した。石は職員の一人が、そのまま預かっている。（被害−1）', 'ok');
@@ -1038,6 +1055,9 @@
       const healed = state.damage > 0 ? 1 : 0;
       state.damage -= healed;
       addLog(state, `■ ${def.id}「${def.name}」収容完了。記録を更新した。${healed ? '損傷区画を補修（被害−1）' : ''}`, 'ok');
+      const before = addendaOf(def).length;
+      addContained(def.id);
+      if (addendaOf(def).length > before) addLog(state, `収容記録 ${def.id} に補遺が追記された。`, 'sys');
       if (m.jewel) {
         state.releaseReady = true;
         addLog(state, '宝石を預かった職員が、あの鳥を外に放してやりたい、と繰り返している。', 'meh');
@@ -1070,6 +1090,20 @@
     catch (e) { return { runs: 0, clears: 0, best: 0 }; }
   }
   function saveStats(s) { try { localStorage.setItem(STATS_KEY, JSON.stringify(s)); } catch (e) {} }
+  function loadContained() {
+    try { return JSON.parse(localStorage.getItem(ADDENDA_KEY)) || {}; } catch (e) { return {}; }
+  }
+  function addContained(id) {
+    const c = loadContained();
+    c[id] = (c[id] || 0) + 1;
+    try { localStorage.setItem(ADDENDA_KEY, JSON.stringify(c)); } catch (e) {}
+  }
+  function containedCount(id) { return loadContained()[id] || 0; }
+  // 開示済みの補遺
+  function addendaOf(def) { return (def.addenda || []).slice(0, containedCount(def.id)); }
+  // 3行目の補遺まで読んだ者だけが知っている対応（特別対応の代償が軽くなる）
+  const knows = (def) => (def.addenda || []).length >= 3 && containedCount(def.id) >= 3;
+
   function loadRoster() {
     try { return JSON.parse(localStorage.getItem(ROSTER_KEY)) || []; } catch (e) { return []; }
   }
@@ -1132,11 +1166,11 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${m.notes ? def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span><br>' : ''}
+      <div class="mdesc">${m.notes ? def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span><br>' : ''}${addendaOf(def).length ? `<div class="addenda">補遺（収容${containedCount(def.id)}回）${addendaOf(def).map((t, k) => `<div>${k + 1}. ${t}</div>`).join('')}</div>` : ''}
       ${(m.signs || []).length ? '<div class="signs">行動所見（塗り潰された処置の手がかり。2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
       使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
-      <div class="hint">${def.trait === 'nodamage' ? 'この個体は興奮しても、順番を誤っても施設に被害は出ない（使用禁止カードを除く）' : `興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}`}</div>
+      <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       <div class="buttons">
       <button id="btn-sedative" ${state.sedativesLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>応急鎮静 興奮−${SEDATIVE_AMOUNT}（残り${state.sedativesLeft || 0}回）</button>
       ${def.special && def.special.id === 'trade' ? `<button id="btn-special" data-opt="observe" class="special" ${specialBlock(state, m) ? 'disabled' : ''}>特別対応「${def.special.name}」 観察回数+2</button><button id="btn-special2" data-opt="repair" class="special" ${specialBlock(state, m) || state.damage <= 0 ? 'disabled' : ''}>特別対応「${def.special.name}」 被害−1</button><div class="hint">代償：${def.special.cost}（どちらか1回）</div>` : def.special ? `<button id="btn-special" class="special" ${specialBlock(state, m) ? 'disabled' : ''} title="${specialBlock(state, m)}">特別対応「${def.special.name}」 ${def.special.text}／代償：${def.special.cost}${m.specialUsed ? '（実施済み）' : '（1回）'}</button>` : ''}
@@ -1198,6 +1232,19 @@
       ? `<p class="muted">記載 ${r.length}名 ／ うち殉職・行方不明・負傷 ${lost}名</p><table class="roster"><tr><th>期</th><th>氏名</th><th>職務</th><th>状態</th><th>備考</th></tr>`
         + r.map((p) => `<tr class="st-${p.status}"><td>${p.term}</td><td>${p.name}</td><td>${p.role}</td><td>${p.status}</td><td>${p.note}</td></tr>`).join('') + '</table>'
       : '<p>記載なし。</p>';
+  }
+
+  // 収容履歴：番号・名前・収容回数・開示済みの補遺だけの小さな一覧
+  function renderHistory() {
+    const c = loadContained();
+    const rows = MONSTERS.slice().sort((a, b) => a.id.localeCompare(b.id)).map((d) => {
+      const n = c[d.id] || 0;
+      const L = LEVELS[d.level];
+      const add = addendaOf(d);
+      return `<tr><td><span class="${L.cls}">${d.id}</span></td><td>${n ? d.name : '（未収容）'}</td><td>${n}回</td><td>${add.map((t) => `<div>${t}</div>`).join('') || (n && d.addenda ? '' : '')}</td></tr>`;
+    }).join('');
+    const total = Object.values(c).reduce((a, b) => a + b, 0);
+    $('history-body').innerHTML = `<p class="muted">収容を確認した個体 ${Object.keys(c).length}／${MONSTERS.length}種　延べ${total}回</p><table class="roster"><tr><th>番号</th><th>名称</th><th>収容</th><th>補遺</th></tr>${rows}</table>`;
   }
 
   function waitingHtml(state) {
@@ -1272,6 +1319,8 @@
     };
     $('btn-roster').onclick = () => { renderRoster(); $('roster').classList.remove('hidden'); };
     $('btn-roster-close').onclick = () => $('roster').classList.add('hidden');
+    $('btn-history').onclick = () => { renderHistory(); $('history').classList.remove('hidden'); };
+    $('btn-history-close').onclick = () => $('history').classList.add('hidden');
     $('btn-howto').onclick = () => $('howto').classList.remove('hidden');
     $('btn-howto-close').onclick = () => $('howto').classList.add('hidden');
     $('btn-observe').onclick = () => { observe(state); update(); };

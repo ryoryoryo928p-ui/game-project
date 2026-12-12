@@ -160,3 +160,11 @@ table.roster th, table.roster td { border-bottom: 1px solid #b9b19a; padding: 4p
 table.roster tr.st-殉職 td, table.roster tr.st-行方不明 td { color: #6a1a1a; }
 table.roster td:nth-child(-n+4) { white-space: nowrap; }
 #clues li.memo { font-family: "Klee One", "Yomogi", cursive; color: #c8c0a0; font-style: italic; list-style: '✎ '; }
+
+.addenda { margin-top: 6px; padding: 6px 8px; border-left: 3px solid #6f6a4a; color: #d8d0a8; font-size: .92em; }
+#history-body table { width: 100%; table-layout: fixed; }
+#history-body th:nth-child(1), #history-body td:nth-child(1) { width: 8.5em; white-space: nowrap; }
+#history-body th:nth-child(2), #history-body td:nth-child(2) { width: 9em; }
+#history-body th:nth-child(3), #history-body td:nth-child(3) { width: 3.5em; white-space: nowrap; }
+#history-body td:nth-child(4) { white-space: normal; word-break: break-all; font-size: .9em; }
+#history .doc { max-height: 85vh; overflow-y: auto; }
