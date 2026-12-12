@@ -28,15 +28,16 @@
   //   verify  : 記録照合ができるか（3回目以降の観察で誤情報を暴く）
   //   chain   : 怪物同士が影響し合うか（騒ぎが待機中の怪物に伝わる）
   //   suppress: 緊急鎮圧（興奮を0にする）を1回の業務で何回使えるか
+  //   dummies : 手札に入る「正解の手順に使わないカード」の枚数
   //   level   : 担当する怪物の異種レベル（管理部長・施設長でレッドを追加予定）
   const RANKS = [
-    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, level: 'green',
+    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, level: 'green', dummies: 1,
       intro: '担当は異種レベル・グリーン。手順は3枚、手がかりはすべて本物。失敗しても被害は小さい。',
       unlock: '' },
-    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, level: 'yellow',
+    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, level: 'yellow', dummies: 2,
       intro: '担当は異種レベル・イエロー。手順が4枚の個体が混ざり、記録に誤情報が1件ずつ紛れ込む。',
       unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
-    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, level: 'yellow',
+    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, level: 'yellow', dummies: 3,
       intro: '担当は異種レベル・イエロー。手順はすべて4枚。騒ぎは隣接区画の待機中の個体にも伝わる。',
       unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
   ];
@@ -47,21 +48,28 @@
     feed:    { name: '給餌', icon: '🍖', text: '餌を与えて気をそらす' },
     dark:    { name: '遮光', icon: '🌑', text: '照明をすべて落とす' },
     sound:   { name: '音響', icon: '🔊', text: '低周波音を流す' },
+    cold:    { name: '冷却', icon: '❄️', text: '区画を氷点下まで冷やす' },
+    mirror:  { name: '鏡面', icon: '🪞', text: '壁を鏡板で覆う' },
+    incense: { name: '焚香', icon: '🕯️', text: '香を焚いて気配を紛らす' },
   };
   const CARD_IDS = Object.keys(CARDS);
 
   // 怪物：key は必ず手順に含まれるカード（種族の個性）
+  //       banned はこの怪物には使えないカード（手札に入らない）
   const MONSTERS = [
     {
-      id: '異種No.017', name: '囁く肉塊', key: 'sound',
+      id: '異種No.017', name: '囁く肉塊', key: 'sound', banned: ['feed'],
+      bannedWhy: '給餌は禁止。餌を差し入れた職員の腕が、そのまま取り込まれた。',
       desc: '概要：脈打つ肉塊。体積約0.8立方メートル。隔壁越しに職員の声を模倣する。<br>特記：模倣された声に応答した職員3名は所在不明。以後、応答を禁止する。',
     },
     {
-      id: '異種No.042', name: '影喰い', key: 'dark',
+      id: '異種No.042', name: '影喰い', key: 'dark', banned: ['sound'],
+      bannedWhy: '音響は使用不可。音を立てた区画から順に照明が割られた。',
       desc: '概要：照明の届かない区画に出現する黒色の輪郭。<br>特記：直接照射すると形状を変えて逃走する。照射後、区画内の人数が1名減っていた事例が2件ある。',
     },
     {
-      id: '異種No.108', name: '眠らない子供', key: 'sedate',
+      id: '異種No.108', name: '眠らない子供', key: 'sedate', banned: ['mirror'],
+      bannedWhy: '鏡面は使用不可。鏡に映った姿が、収容室の外を歩いていた。',
       desc: '概要：少女の外見を持つ実体。収容室内を常時歩行している。<br>特記：閉眼の記録なし。監視映像の確認担当者から、睡眠障害の報告が続いている。',
     },
   ];
@@ -73,6 +81,9 @@
     feed:    ['床を引っかき回している。何かを探しているようだ。', '過去の記録に「餌を与えると静かになる」とある。'],
     dark:    ['照明がちらつくたびに苛立っている。', '暗い隅にばかり身を寄せる。'],
     sound:   ['ある周波数の音に耳を澄ましている。', '無音の状態を嫌がっている。'],
+    cold:    ['室温が上がると活動が活発になる。', '霜の降りた床の上でだけ動きを止める。'],
+    mirror:  ['反射する物の前で長く立ち止まる。', '自分の姿が見えると落ち着くらしい。'],
+    incense: ['職員の匂いを執拗に追っている。', '香の煙が流れた方向を避けた。'],
   };
   const NONEED_TEXT = {
     sedate:  ['薬物は代謝されてしまうらしい。鎮静は無意味だ。', '前任者の記録：「鎮静剤は効かなかった」'],
@@ -80,6 +91,9 @@
     feed:    ['食物にまったく興味を示さない。', '何かを食べた痕跡が一切ない。'],
     dark:    ['明るさの変化に反応しない。', '暗闇でも明所でも様子は同じだった。'],
     sound:   ['音にはまったく反応しない。', '聴覚器官らしきものが見当たらない。'],
+    cold:    ['温度の変化に関心を示さない。', '冷却中も活動量は変わらなかった。'],
+    mirror:  ['鏡には何も映らない。鏡面は意味をなさない。', '反射物を気にする様子はない。'],
+    incense: ['嗅覚器官は確認されていない。', '香を焚いても行動に変化なし。'],
   };
 
   // ===== ユーティリティ =====
@@ -97,9 +111,15 @@
   const posName = (i, len) => (i === 0 ? '最初' : i === len - 1 ? '最後' : `${i + 1}番目`);
 
   // ===== 生成 =====
-  function makeProtocol(key, len) {
-    const others = shuffle(CARD_IDS.filter((c) => c !== key)).slice(0, len - 1);
+  function makeProtocol(key, len, allowed) {
+    const others = shuffle(allowed.filter((c) => c !== key)).slice(0, len - 1);
     return shuffle([key, ...others]);
+  }
+
+  // 手札：正解の手順に必要なカード＋ダミー。必ず正解を作れる（詰まない）
+  function makeHand(protocol, allowed, dummies) {
+    const extra = shuffle(allowed.filter((c) => !protocol.includes(c))).slice(0, dummies);
+    return CARD_IDS.filter((c) => protocol.includes(c) || extra.includes(c));
   }
 
   const needClue = (c) => ({ kind: 'need', text: pick(NEED_TEXT[c]) + `（→ ${cn(c)}が必要）` });
@@ -108,8 +128,8 @@
   const orderClue = (a, b) => ({ kind: 'order', text: `「${cn(a)}」は「${cn(b)}」より先に行うべきだ。` });
 
   // 誤情報：本当の手順と食い違う手がかり。見た目は本物と同じ
-  function makeLie(protocol, kind) {
-    const unused = CARD_IDS.filter((c) => !protocol.includes(c));
+  function makeLie(protocol, kind, hand) {
+    const unused = hand.filter((c) => !protocol.includes(c));
     let lie;
     if (kind === 'need') lie = needClue(pick(unused));
     else if (kind === 'noneed') lie = noneedClue(pick(protocol));
@@ -125,9 +145,9 @@
     return lie;
   }
 
-  function makeCluePool(protocol) {
+  function makeCluePool(protocol, hand) {
     const pool = [];
-    for (const c of CARD_IDS) pool.push(protocol.includes(c) ? needClue(c) : noneedClue(c));
+    for (const c of hand) pool.push(protocol.includes(c) ? needClue(c) : noneedClue(c));
     protocol.forEach((c, i) => pool.push(posClue(c, i, protocol.length)));
     for (let i = 0; i < protocol.length; i++) {
       for (let j = i + 1; j < protocol.length; j++) pool.push(orderClue(protocol[i], protocol[j]));
@@ -143,17 +163,20 @@
     const rank = Math.max(0, Math.min(RANKS.length - 1, rankIndex | 0));
     const R = RANKS[rank];
     const monsters = shuffle(MONSTERS).map((m) => {
-      const protocol = makeProtocol(m.key, pick(R.lengths));
-      const pool = makeCluePool(protocol);
+      const allowed = CARD_IDS.filter((c) => !m.banned.includes(c));
+      const protocol = makeProtocol(m.key, pick(R.lengths), allowed);
+      const hand = makeHand(protocol, allowed, R.dummies);
+      const pool = makeCluePool(protocol, hand);
       // 最初の手がかりは「必要/不要」系を1つ
       const firstIdx = pool.findIndex((p) => p.kind === 'need' || p.kind === 'noneed');
       const first = pool.splice(firstIdx, 1)[0];
       // 誤情報を観察1〜4回目あたりに混ぜる（最初から見えている手がかりは本物）
       const kinds = shuffle(['need', 'noneed', 'pos', 'order']).slice(0, R.lies);
-      for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k));
+      for (const k of kinds) pool.splice(rand(4), 0, makeLie(protocol, k, hand));
       return {
         id: m.id,
         protocol,
+        hand,
         clues: [{ text: first.text }],
         cluePool: pool.map((p) => ({ text: p.text, lie: !!p.lie })),
         observed: 0,
@@ -162,7 +185,7 @@
       };
     });
     return {
-      version: 3,
+      version: 4,
       rank,
       monsters,
       observesLeft: R.observes,
@@ -256,7 +279,8 @@
 
   function placeCard(state, cardId) {
     if (state.status !== 'playing') return;
-    if (state.slots.length >= current(state).protocol.length || state.slots.includes(cardId)) return;
+    const m = current(state);
+    if (state.slots.length >= m.protocol.length || state.slots.includes(cardId) || !m.hand.includes(cardId)) return;
     state.slots.push(cardId);
   }
 
@@ -320,7 +344,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 3 && s.status === 'playing' ? s : null;
+      return s && s.version === 4 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -386,7 +410,7 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}</div>
-      <div class="mdesc">${def.desc}</div>
+      <div class="mdesc">${def.desc}<br>使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
       ${R.suppress ? `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧（残り${state.suppressLeft}回）</button>` : ''}
@@ -419,7 +443,8 @@
       slotHtml += `<div class="slot" data-slot="${i}"><div class="num">${i + 1}</div>${c ? cardHtml(c) : '空き'}</div>`;
     }
     $('slots').innerHTML = slotHtml;
-    $('hand').innerHTML = CARD_IDS.map((id) => cardHtml(id, state.slots.includes(id) ? 'used' : '')).join('');
+    $('hand-title').textContent = `手札（${m.hand.length}枚）`;
+    $('hand').innerHTML = m.hand.map((id) => cardHtml(id, state.slots.includes(id) ? 'used' : '')).join('');
     $('btn-execute').disabled = state.slots.length !== m.protocol.length;
 
     $('log').innerHTML = state.log.map((l) => `<div class="${l.cls}">${l.text}</div>`).join('');
