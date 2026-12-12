@@ -27,18 +27,19 @@
   //   lies    : 1体あたりの誤情報の数
   //   verify  : 記録照合ができるか（3回目以降の観察で誤情報を暴く）
   //   chain   : 怪物同士が影響し合うか（騒ぎが待機中の怪物に伝わる）
+  //   sedatives: 応急鎮静（手順とは別の対応カード。興奮−2）を1回の業務で何回使えるか
   //   suppress: 緊急鎮圧（興奮を0にする）を1回の業務で何回使えるか
   //   dummies : 手札に入る「正解の手順に使わないカード」の枚数
   //   record  : 収容記録に隠れたヒントの遠回しさ（0=はっきり、1=遠回し、2=かなり遠回し）
   //   level   : 担当する怪物の異種レベル（管理部長・施設長でレッドを追加予定）
   const RANKS = [
-    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, level: 'green', dummies: 1, record: 0,
+    { name: '新人研究員', lengths: [3], observes: 8, lies: 0, verify: false, chain: false, suppress: 0, sedatives: 3, level: 'green', dummies: 1, record: 0,
       intro: '担当は異種レベル・グリーン。手順は3枚、手がかりはすべて本物。失敗しても被害は小さい。',
       unlock: '' },
-    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, level: 'yellow', dummies: 2, record: 1,
+    { name: '若手研究員', lengths: [3, 4], observes: 10, lies: 1, verify: true, chain: false, suppress: 1, sedatives: 3, level: 'yellow', dummies: 2, record: 1,
       intro: '担当は異種レベル・イエロー。手順が4枚の個体が混ざり、記録に誤情報が1件ずつ紛れ込む。',
       unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
-    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, level: 'yellow', dummies: 3, record: 2,
+    { name: '上級研究員', lengths: [4], observes: 12, lies: 1, verify: true, chain: true, suppress: 2, sedatives: 2, level: 'yellow', dummies: 3, record: 2,
       intro: '担当は異種レベル・イエロー。手順はすべて4枚。騒ぎは隣接区画の待機中の個体にも伝わる。',
       unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
   ];
@@ -224,12 +225,13 @@
       };
     });
     return {
-      version: 6,
+      version: 7,
       stages: [],
       rank,
       monsters,
       observesLeft: R.observes,
       suppressLeft: R.suppress,
+      sedativesLeft: R.sedatives,
       index: 0,
       damage: 0,
       contained: 0,
@@ -342,6 +344,17 @@
     return Object.assign({}, clue, { noisy: true, text: clue.text.split(cn(c)).join(`${pair}（判読不能）`) });
   }
 
+  // 応急鎮静：手順の枠を使わない対応カード。興奮を2下げる（回数制限あり）
+  const SEDATIVE_AMOUNT = 2;
+  function sedative(state) {
+    const m = current(state);
+    if (state.status !== 'playing' || !(state.sedativesLeft > 0) || m.agitation === 0) return false;
+    state.sedativesLeft--;
+    m.agitation = Math.max(0, m.agitation - SEDATIVE_AMOUNT);
+    addLog(state, `応急鎮静を実施。投薬班が対象に鎮静剤を撃ち込んだ。（興奮−${SEDATIVE_AMOUNT}）`, 'ok');
+    return true;
+  }
+
   function suppress(state) {
     const m = current(state);
     if (state.status !== 'playing' || !(state.suppressLeft > 0) || m.agitation === 0) return false;
@@ -451,7 +464,7 @@
   function load() {
     try {
       const s = JSON.parse(localStorage.getItem(SAVE_KEY));
-      return s && s.version === 6 && s.status === 'playing' ? s : null;
+      return s && s.version === 7 && s.status === 'playing' ? s : null;
     } catch (e) { return null; }
   }
   function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
@@ -520,9 +533,12 @@
       <div class="mdesc">${def.desc}<br>補遺：${m.record ? m.record.text : ''}<br>使用禁止：<b>${def.banned.map(cn).join('・')}</b>　${def.bannedWhy}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
       <div class="hint">興奮が${MAX_AGITATION}になると隔壁が破られかける（被害+${L.breachDamage}）。手順の順番の誤りは被害+${L.reverseDamage}</div>
+      <div class="buttons">
+      <button id="btn-sedative" ${state.sedativesLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>応急鎮静 興奮−${SEDATIVE_AMOUNT}（残り${state.sedativesLeft || 0}回）</button>
       ${R.suppress ? ((state.stages || []).includes(6)
         ? '<button id="btn-suppress" disabled>緊急鎮圧（職員負傷のため実施不可）</button>'
-        : `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧（残り${state.suppressLeft}回）</button>`) : ''}
+        : `<button id="btn-suppress" ${state.suppressLeft > 0 && m.agitation > 0 ? '' : 'disabled'}>緊急鎮圧 興奮→0（残り${state.suppressLeft}回）</button>`) : ''}
+      </div>
       ${waitingHtml(state)}`;
 
     $('clues').innerHTML = m.clues.map((c) => {
@@ -622,6 +638,7 @@
     };
     $('monster-panel').onclick = (e) => {
       if (e.target.id === 'btn-suppress') { suppress(state); update(); }
+      if (e.target.id === 'btn-sedative') { sedative(state); update(); }
     };
     $('btn-howto').onclick = () => $('howto').classList.remove('hidden');
     $('btn-howto-close').onclick = () => $('howto').classList.add('hidden');
@@ -646,7 +663,7 @@
   }
 
   // テストやデバッグ用に公開
-  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, placeCard, execute, makeProtocol, makeCluePool,
+  window.ContainmentGame = { CARDS, MONSTERS, RANKS, newRun, observe, suppress, sedative, placeCard, execute, makeProtocol, makeCluePool,
     getState: () => state, setState: (s) => { state = s; update(); } };
 
   bind();
