@@ -39,10 +39,10 @@
       intro: '担当は異種レベル・グリーンの8体から3体。手がかりは基本的に本物（嘘をつく個体を除く）。失敗しても被害は小さい。',
       unlock: '' },
     { name: '若手研究員', observes: 10, lies: 1, verify: true, chain: false, suppress: 1, sedatives: 3, level: 'yellow', dummies: 2, record: 1,
-      intro: '担当はイエローを中心とした5体から3体。記録に誤情報が1件ずつ紛れ込む。',
+      intro: '担当はイエローを中心とした8体から3体。記録に誤情報が1件ずつ紛れ込む。',
       unlock: '記録照合（同じ怪物の3回目以降の観察で誤情報を暴ける）と、緊急鎮圧（1回の業務で1度、対象の興奮を0にできる）。' },
     { name: '上級研究員', observes: 12, lies: 1, verify: true, chain: true, suppress: 2, sedatives: 2, level: 'yellow', dummies: 3, record: 2,
-      intro: 'イエローに加え、4枚の手順の個体やレッドの個体を含む7体から3体。騒ぎは隣接区画の待機中の個体にも伝わる。',
+      intro: 'イエローに加え、4枚の手順の個体やレッドの個体を含む12体から3体。騒ぎは隣接区画の待機中の個体にも伝わる。',
       unlock: '緊急鎮圧が1回の業務で2度使える。観察回数も12回に増える。' },
   ];
 
@@ -245,6 +245,71 @@
       obs: { card: 'incense', need: true, text: '香を焚くと、しゃくり上げる間隔が長くなった。' },
       special: { id: 'listen', name: '話を聞く', text: '興奮−3', cost: '観察回数−1' },
       initAgitation: 2,
+    },
+    {
+      id: '異種No.131', name: '終電の車掌', level: 'yellow', ranks: [1, 2],
+      protocol: ['mirror', 'sound', 'isolate'], banned: ['feed'],
+      desc: '概要：制帽と制服を着用した人型実体。収容室内を往復しながら、実在しない駅名を一定の間隔で読み上げる。<br>発見経緯：廃止された深夜バスの乗り場で、存在しない路線の終電を待つ乗客が毎晩増加していた。乗客はいずれも、乗車券を所持していなかった。<br>事故記録：読み上げられた駅名はいずれも実在しない地名であるが、乗車した職員は翌朝、その地名を記した標識の下で発見された。',
+      facts: { mirror: '窓に見立てた鏡面に自身の姿が映ると、車掌は検札の手を止める。', sound: '発車ベルの録音を流すと、駅名の読み上げが中断する。', isolate: '区画を閉鎖した回では、翌朝の所在不明者が出ていない。' },
+      bannedWhy: '給餌は使用不可。差し入れた食物を車内での飲食とみなし、居合わせた職員を次の停車駅で降車させようとした。',
+      special: { id: 'pass', name: '定期券を見せる', text: '手がかり1件（観察回数を使わない）', cost: '興奮+1。対象の興奮が3以上だと検札に応じない' },
+      addenda: [
+        '駅名の数は、記録のたびに1つずつ増えている。',
+        '増えた駅名は、いずれも過去に収容事故のあった土地の名である。',
+        '定期券を提示された回では、車掌は興奮の有無にかかわらず検札を行った。現在の停車駅リストの最後には、この施設の名前が記載されている。',
+      ],
+    },
+    {
+      id: '異種No.142', name: '赤い糸の老婆', level: 'yellow', ranks: [2],
+      protocol: ['mirror', 'cold', 'isolate', 'sedate'], banned: ['incense'],
+      desc: '概要：和装の老年女性の外見を持つ人型実体。十本の指から赤い糸が伸び、収容室の壁の内側へ続いている。<br>発見経緯：縁結びで知られる神社の境内で、参拝客同士が指の糸で繋がり、離れられなくなっていた。<br>事故記録：糸で結ばれた二名は、心拍と体温が同期する。片方が負傷すると、もう片方にも同じ位置に同じ傷が現れた。',
+      facts: { mirror: '糸は鏡越しに見ると、張り具合まで確認できる。', cold: '冷却すると糸が硬化し、張力が伝わらなくなる。', isolate: '区画を閉鎖すると、壁の向こうへ続く糸の張りが緩む。', sedate: '鎮静剤の投与で対象が眠ると、結ばれた者同士の心拍の同期が止まる。' },
+      bannedWhy: '焚香は使用不可。煙が糸を伝って広がり、糸で結ばれた職員全員が同時に咳込み、倒れた。',
+      special: { id: 'cut', name: '糸を切る', text: '興奮−3', cost: '施設被害+1（糸の先の誰かが負傷する）' },
+      addenda: [
+        '老婆の十本の指すべてに糸が結ばれている。',
+        '糸の先を辿る試みは、収容室の壁で途切れる。壁の向こう側にも糸は続いている。糸は鏡越しにのみ、結び目まで視認できる。',
+        '鏡で結び目を確かめた後に切った糸では、もう一方の者に傷は現れなかった。職員全員の指を調べたところ、糸の結ばれていない者はいなかった。調査を行った職員も含めて。',
+      ],
+    },
+    {
+      id: '異種No.156', name: '蜂巣の女王', level: 'yellow', ranks: [1, 2],
+      protocol: ['incense', 'cold', 'feed'], banned: ['sound'],
+      desc: '概要：食卓の椅子に着座した成人女性の実体。頸部から上は蜂の巣に置き換わっており、巣には多数の蜂が出入りしている。<br>発見経緯：養蜂家の一家が失踪した家屋で、食卓に着座したままの状態で発見された。<br>事故記録：蜂は女王の記憶を運んでいるとみられ、刺された職員は、女王の生前の記憶を断片的に想起する。',
+      facts: { incense: '香の煙を流すと、蜂の羽音が静まる。', cold: '冷気により、蜂の動きが鈍る。', feed: '砂糖水を与えると、女王は食卓に向き直り、動かなくなる。' },
+      bannedWhy: '音響は使用不可。低周波音に反応した蜂が一斉に巣を出て、職員3名が刺傷を負った。3名はいずれも、見知らぬ家の食卓の記憶を語った。',
+      special: { id: 'honey', name: '蜜を採取する', text: '観察回数+2', cost: '興奮+2' },
+      addenda: [
+        '蜜の味は、食べた職員ごとに異なる。全員が「子供の頃に食べた味」と証言する。',
+        '蜂の数が減るほど、女王の容姿は若返る。',
+        '冷気で蜂が鈍っている間は、蜜を採取しても女王は反応しない。現在の蜂の数は、搬入時の約半分である。女王の年齢は、発見時の推定より若く見える。',
+      ],
+    },
+    {
+      id: '異種No.167', name: '天井の修道女', level: 'red', ranks: [2],
+      protocol: ['dark', 'sound', 'incense', 'isolate'], banned: ['mirror'],
+      desc: '概要：修道服を着用した人型実体。天井に逆さまに立ち、常時、祈りの言葉を唱えている。顔面は観測されていない。<br>発見経緯：閉鎖された修道院で、天井に逆さまの足跡だけが増え続けていた。<br>事故記録：祈りを録音して逆再生すると、事故や災害の日時が読み上げられていることが判明した。これまでのところ、すべて的中している。',
+      facts: { dark: '照明を落とすと、天井の足跡の増加が止まる。', sound: '祈りを逆再生した音を流すと、祈りが途切れる。', incense: '香を焚くと、対象は天井から降り、床に跪く。', isolate: '区画を閉鎖した回では、隣室の天井に足跡が現れなかった。' },
+      bannedWhy: '鏡面は使用不可。鏡に映した天井では足跡が床の側に記録され、居合わせた職員が天井に立っていた。',
+      special: { id: 'chant', name: '唱和する', text: '手がかり1件（観察回数を使わない）', cost: '興奮+2' },
+      addenda: [
+        '祈りの最後の一語だけは、通常再生でも聞き取れる。',
+        'その一語は、聞いた職員ごとに異なる。',
+        '祈りが始まってすぐに唱和した職員は、続く祈りの意味まで理解できた。全員が「最後の一語は自分の名前だった」と証言している。',
+      ],
+    },
+    {
+      id: '異種No.178', name: '止まない雨', level: 'yellow', ranks: [1, 2],
+      protocol: ['mirror', 'cold', 'isolate'], banned: ['sound'],
+      desc: '概要：収容室内の天井付近から降り続ける雨。雨雲は観測されていない。排水を行っても、室内の水位は下がらない。<br>発見経緯：空き家の一室にのみ雨が降り続けており、排水しても水位が下がらなかった。<br>事故記録：雨水は海水に近い成分である。雨音に混じる声は、溺死した人々の最期の言葉と推定されている。',
+      facts: { mirror: '鏡面を天井に向けると、雨は鏡に吸い込まれるように弱まる。', cold: '室温を下げると、雨が霙に変わり、雨音が弱まる。', isolate: '区画を閉鎖すると、隣室への浸水が止まる。' },
+      bannedWhy: '音響は使用不可。雨音を増幅した回では声の数が増え、うち1つは当日の担当職員の声であった。',
+      special: { id: 'umbrella', name: '傘を差す', text: '手がかり1件（興奮は上がらない）', cost: '観察回数−1' },
+      addenda: [
+        '雨量は、近隣で水難事故があった日に増える。',
+        '声の数は、搬入時より増えている。',
+        '傘の下では雨音が止み、声だけが聞こえる。傘の下で聞いた声に、偽りはなかった。昨日から、雨音の中に職員の声が混じっている。本人はまだ生きている。',
+      ],
     },
   ];
 
@@ -898,7 +963,10 @@
     if (sp.id === 'even' && state.observesLeft <= 0) return '観察回数が残っていない';
     if (sp.id === 'sing' && !(state.sedativesLeft > 0)) return '応急鎮静が残っていない';
     if (['audience', 'listen'].includes(sp.id) && state.observesLeft <= 0 && !(sp.id === 'audience' && knows(monsterDef(m.id)) && m.agitation >= 3)) return '観察回数が残っていない';
-    if (['audience', 'nod'].includes(sp.id) && !m.cluePool.length) return 'これ以上の記録はない';
+    if (['audience', 'nod', 'pass', 'chant', 'umbrella'].includes(sp.id) && !m.cluePool.length) return 'これ以上の記録はない';
+    if (sp.id === 'umbrella' && state.observesLeft <= 0) return '観察回数が残っていない';
+    if (sp.id === 'pass' && m.agitation >= 3 && !knows(monsterDef(m.id))) return '車掌は検札に応じない（興奮3以上）';
+    if (sp.id === 'cut' && m.agitation === 0) return '対象は落ち着いている';
     if (['callback', 'dress', 'step'].includes(sp.id) && !unknownPositions(m).length) return '位置はすべて判明している';
     if (['even', 'sweep', 'lullaby', 'sing', 'cutlight', 'rewind', 'listen'].includes(sp.id) && m.agitation === 0) return '対象は落ち着いている';
     return '';
@@ -1012,6 +1080,49 @@
           addLog(state, '特別対応「餌と宝石を交換する」：餌と引き換えに、青い石を受け取った。石を覗くと、記録の書かれていない部分まで見える気がする。（観察回数+2）', 'ok');
         }
         break;
+      case 'pass':
+        addLog(state, '特別対応「定期券を見せる」：職員が定期券を提示した。車掌は鋏を入れ、行き先を読み上げた。（興奮+1）', 'meh');
+        drawClue(state, m, false);
+        raiseAgitation(state, 1);
+        break;
+      case 'cut':
+        calm(m, 3);
+        if (knows(monsterDef(m.id)) && (m.okCards || []).includes('mirror')) {
+          addLog(state, '特別対応「糸を切る」：鏡で結び目を確かめてから、糸を切った。対象の指が静かに下りた。糸の先で、誰も傷を負わなかった。（興奮−3）', 'ok');
+        } else {
+          addLog(state, '特別対応「糸を切る」：糸を切った。対象の指が静かに下りた。同時刻、別区画の職員の指に切り傷が現れた。（興奮−3・被害+1）', 'meh');
+          addDamage(state, 1);
+        }
+        break;
+      case 'honey':
+        state.observesLeft += 2;
+        if (knows(monsterDef(m.id)) && (m.okCards || []).includes('cold')) {
+          addLog(state, '特別対応「蜜を採取する」：蜂が冷気で鈍っている間に、巣から蜜を取り出した。女王は動かない。蜜を口にした職員が、知らない台所の記憶を語り始めた。（観察回数+2）', 'ok');
+        } else {
+          addLog(state, '特別対応「蜜を採取する」：巣から蜜を取り出した。蜜を口にした職員が、知らない台所の記憶を語り始めた。女王が首のない頭をこちらへ向けた。（観察回数+2・興奮+2）', 'meh');
+          raiseAgitation(state, 2);
+        }
+        break;
+      case 'chant': {
+        const early = knows(monsterDef(m.id)) && m.observed === 0;
+        addLog(state, `特別対応「唱和する」：職員が祈りに声を合わせた。${early ? '祈りが始まってすぐだったため、続く祈りの意味まで聞き取れた。' : '祈りの一部が聞き取れた。'}（興奮+2）`, 'meh');
+        drawClue(state, m, false);
+        if (early) drawClue(state, m, false);
+        raiseAgitation(state, 2);
+        break;
+      }
+      case 'umbrella': {
+        state.observesLeft--;
+        const honest = knows(monsterDef(m.id));
+        if (honest) {
+          // 傘の下で聞いた声に偽りはない：誤情報を飛ばして本物を引く（誤情報は後に残る）
+          const k = m.cluePool.findIndex((c) => !c.lie);
+          if (k > 0) m.cluePool.unshift(m.cluePool.splice(k, 1)[0]);
+        }
+        addLog(state, `特別対応「傘を差す」：傘の下で、雨音の中の声に耳を澄ませた。${honest ? '傘の下で聞いた声に、偽りはないはずだ。' : ''}（観察回数−1・興奮は上がらない）`, 'ok');
+        drawClue(state, m, false);
+        break;
+      }
       case 'cutlight':
         m.agitation = 0;
         bumpNext(state, 2);
@@ -1081,6 +1192,7 @@
       if (state.status !== 'playing' || revealed) return;
       if (m.protocol[i] === c) {
         results.push('ok');
+        m.okCards = (m.okCards || []).concat(c);
         addLog(state, `${i + 1}. ${cn(c)}：有効。対象の活動が低下。（興奮−1）`, 'ok');
         raiseAgitation(state, -1);
         // 潜在異常の露呈：最後の1枚の直前まで正しく進むと発動する
@@ -1248,7 +1360,7 @@
       <h3>収容記録（対象 ${state.index + 1}/${state.monsters.length}）</h3>
       <div class="designation"><span class="idno ${L.cls}">${def.id}</span>　異種レベル：<span class="${L.cls}">${L.name}</span>（${L.note}）</div>
       <div class="mname">${def.name}${def.variants ? `<span class="muted" style="font-size:.6em">　記録 第${m.variant + 1}版</span>` : ''}</div>
-      <div class="mdesc">${m.notes ? def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span><br>' : ''}${addendaOf(def).length ? `<div class="addenda">補遺（収容${containedCount(def.id)}回）${addendaOf(def).map((t, k) => `<div>${k + 1}. ${t}</div>`).join('')}</div>` : ''}
+      <div class="mdesc">${m.notes ? (def.desc.includes('発見経緯') ? `${def.desc}<br>特記：${m.notes.map((n) => n.text).join('')}` : def.desc.replace(/(<br>|$)/, `<br>特記：${m.notes.map((n) => n.text).join('')}$1`)) : def.desc}${m.reassessed ? `<br><b class="bad">再評価：</b>${m.reassessed}` : ''}${m.notes ? '<br><span class="muted">※特記の記述は時系列順ではない。手順の順番は観察で確かめること。</span><br>' : ''}${addendaOf(def).length ? `<div class="addenda">補遺（収容${containedCount(def.id)}回）${addendaOf(def).map((t, k) => `<div>${k + 1}. ${t}</div>`).join('')}</div>` : ''}
       ${(m.signs || []).length ? '<div class="signs">行動所見（塗り潰された処置の手がかり。2つのうち、手順に関係するのは1つだけ。観察すると1つずつ検証できる）' + m.signs.map((sg) => `<div>所見${sg.mark}：${sg.text}${sg.checked ? ' <span class="checked">検証済み</span>' : ''}</div>`).join('') + '</div>' : ''}
       ${m.notes ? '' : `使用禁止：<b>${m.banned.map(cn).join('・')}</b>　${m.bannedWhy}`}</div>
       <div class="row">興奮 ${meter(m.agitation, MAX_AGITATION, 'agi')} <span>${m.agitation}/${MAX_AGITATION}</span></div>
@@ -1324,7 +1436,8 @@
       const n = c[d.id] || 0;
       const L = LEVELS[d.level];
       const add = addendaOf(d);
-      return `<tr><td><span class="${L.cls}">${d.id}</span></td><td>${n ? d.name : '（未収容）'}</td><td>${n}回</td><td>${add.map((t) => `<div>${t}</div>`).join('') || (n && d.addenda ? '' : '')}</td></tr>`;
+      const hidden = (d.addenda || []).slice(add.length).map((t, k) => `<div class="blackout">${'■'.repeat(12)}　<small>あと${k + 1}回収容で開示</small></div>`);
+      return `<tr><td><span class="${L.cls}">${d.id}</span></td><td>${n ? d.name : '（未収容）'}</td><td>${n}回</td><td>${add.map((t) => `<div>${t}</div>`).join('')}${hidden.join('')}</td></tr>`;
     }).join('');
     const total = Object.values(c).reduce((a, b) => a + b, 0);
     $('history-body').innerHTML = `<p class="muted">収容を確認した個体 ${Object.keys(c).length}／${MONSTERS.length}種　延べ${total}回</p><table class="roster"><tr><th>番号</th><th>名称</th><th>収容</th><th>補遺</th></tr>${rows}</table>`;
